@@ -7,16 +7,19 @@ Checks:
   info.json       required fields, name/version formats, dependency syntax, self-dependency
   JSON files      every *.json in the mod folder parses
   locale/         every [category] / key exists in all languages (parity), best-effort .cfg parser
-  changelog.txt   Factorio changelog grammar; top version matches info.json
-  Lua smells      patterns that are known to fail or do nothing in Factorio 2.1:
+  changelog.txt   Factorio changelog grammar, aligned with FMTK's changelog LSP rules (separator
+                  exactly 99 dashes, no empty block / trailing separator, Version/Date format,
+                  standard category names, duplicate category / entry); top version matches info.json
+  Lua smells      Factorio-specific heuristics only (regex; the game is the authority):
                     setting_type = "runtime"            (invalid: startup / runtime-global / runtime-per-user)
-                    global.*                            (renamed to storage in 2.0)
                     data:extend({})                     (empty extend array is rejected in 2.1)
-                    category = "..." in a recipe       (2.1 merged it into categories = {...})
+                    category = "..." in a recipe        (2.1 merged it into categories = {...})
                     math.randomseed(...)                (does nothing; seeded from the map seed)
-                    os./io. library calls               (not available in Factorio's Lua)
                     __self                              (removed in 2.0)
-                    entity.active = / entity.minable = (read-only in 2.1; use disabled_by_script / minable_flag)
+                  General Lua diagnostics (undefined globals, unused variables, duplicate keys,
+                  shadowing, syntax, Lua 5.2 vs 5.3) belong to real tools, not to this regex list:
+                  scripts/typecheck.py (lua-language-server + FMTK types) or scripts/lualint.py
+                  (selene with a Factorio standard library).
 
 This is a lint, not a verdict: check-data and run-tests prove the mod actually loads and runs.
 Exit code 0 = no errors (warnings allowed), 1 = at least one error.
@@ -27,24 +30,22 @@ import os
 import re
 import sys
 
+# Factorio-specific heuristics only — things no general Lua linter can know. They are regex
+# heuristics (comments/strings/variables can hide from them), not a verdict: the game
+# (test.py check-data / run-tests) is the authority for data-stage and loader errors.
+# General Lua problems (undefined globals, unused variables, duplicate keys, shadowing, syntax,
+# Lua 5.2 vs 5.3 ...) are left to real tools: scripts/typecheck.py (lua-language-server + FMTK
+# types) or scripts/lualint.py (selene + a Factorio standard library).
 LUA_SMELLS = [
     (re.compile(r'\bsetting_type\s*=\s*["\']runtime["\']'), "error",
      'setting_type "runtime" is invalid; use "startup", "runtime-global" or "runtime-per-user"'),
-    (re.compile(r'(?<![\w.])global\s*[.\[]'), "warn",
-     "global was renamed to storage in Factorio 2.0"),
     (re.compile(r'data:extend\s*\(\s*\{\s*\}\s*\)'), "error",
      "empty data:extend({}) is rejected by Factorio 2.1 ('Invalid array of prototypes'); remove it"),
     (re.compile(r'(?<![\w.])category\s*=\s*["\']'), "warn",
      "prototype 'category' was merged into 'categories = {...}' in 2.1 (applies to recipes and some other prototypes)"),
     (re.compile(r'\bmath\.randomseed\s*\('), "warn",
      "math.randomseed does nothing in Factorio; use a LuaRandomGenerator via game.create_random_generator"),
-    (re.compile(r'(?<![\w.])(os|io)\.[a-z_]+'), "warn",
-     "os/io libraries are not available in Factorio's Lua"),
     (re.compile(r'\b__self\b'), "warn", "__self was removed in Factorio 2.0"),
-    (re.compile(r'\.active\s*=\s*[^=]'), "warn",
-     "entity.active is read-only in 2.1 (it did nothing / errored); use disabled_by_script"),
-    (re.compile(r'\.minable\s*=\s*[^=]'), "warn",
-     "entity.minable is read-only in 2.1; use minable_flag"),
 ]
 
 DEP_RE = re.compile(r"^([?!~+]|\(\?\))?\s*([A-Za-z0-9][A-Za-z0-9._-]*)(?:\s*(>=|<=|==|=|>|<)\s*(\d+\.\d+(?:\.\d+)?))?$")
@@ -184,7 +185,20 @@ def check_locale(mod_dir, rep):
 
 # --------------------------------------------------------------------------- changelog
 
-_DASHES = re.compile(r"^-{10,}\s*$")
+# FMTK's changelog rules (justarandomgeek/vscode-factoriomod-debug 2.1.9, fmtk lsp) — kept in sync
+# so lint.py catches the same things without FMTK installed.
+FMTK_CATEGORIES = (
+    "Major Features", "Features", "Minor Features", "Graphics", "Sounds", "Optimizations",
+    "Balancing", "Combat Balancing", "Circuit Network", "Changes", "Bugfixes", "Modding",
+    "Scripting", "Gui", "Control", "Translation", "Debug", "Ease of use", "Info", "Locale",
+    "Compatibility", "Other",
+)
+SEPARATOR_LEN = 99
+_SEP_LIKE = re.compile(r"^-{2,}\s*$")
+_CATEGORY_LINE = re.compile(r"^(?P<indent>[ \t]*)(?P<name>[A-Za-z][A-Za-z ]*):\s*$")
+_ENTRY_LINE = re.compile(r"^(?P<indent> *)- ")
+_VERSION_LINE = re.compile(r"^Version: (\d+\.\d+(?:\.\d+)?)$")
+_DATE_LINE = re.compile(r"^Date: \d{4}-\d{2}-\d{2}$")
 
 
 def check_changelog(mod_dir, info, rep):
@@ -194,29 +208,70 @@ def check_changelog(mod_dir, info, rep):
         return
     with open(path, encoding="utf-8-sig", errors="replace") as f:
         lines = f.read().splitlines()
-    if not lines or not _DASHES.match(lines[0]):
-        rep.add("error", "changelog.txt:1", "first line must be a separator line of at least 10 dashes")
-    version = None
+    if not lines or not _SEP_LIKE.match(lines[0]):
+        rep.add("error", "changelog.txt:1", "first line must be the separator line (%d dashes)" % SEPARATOR_LEN)
     top_version = None
+    seen_categories, seen_entries, current_category = set(), {}, None
     for i, line in enumerate(lines, 1):
         s = line.strip()
-        m = re.match(r"^Version:\s*(\S+)\s*$", s)
-        if m:
-            if not SEMVER_RE.match(m.group(1)):
-                rep.add("error", "changelog.txt:%d" % i, "version %r must look like 1.2.3" % m.group(1))
-            version = m.group(1)
-            if top_version is None:
-                top_version = version
+        if not s:
+            continue
+        if _SEP_LIKE.match(line):
+            if len(line.rstrip()) != SEPARATOR_LEN:
+                rep.add("error", "changelog.txt:%d" % i,
+                        "separator must be exactly %d dashes (FMTK: separator.length); this one has %d"
+                        % (SEPARATOR_LEN, len(line.rstrip())))
+            nxt = next((l for l in lines[i:] if l.strip()), None)
+            if nxt is None or _SEP_LIKE.match(nxt):
+                rep.add("error", "changelog.txt:%d" % i,
+                        "unexpected separator (FMTK: separator.extra) — a separator starts a new version "
+                        "block; one at the end or right after another is an empty section")
+            seen_categories, seen_entries, current_category = set(), {}, None
+            continue
+        if s.startswith("Version:"):
+            m = _VERSION_LINE.match(line)
+            if not m:
+                rep.add("error", "changelog.txt:%d" % i,
+                        "version line must be 'Version: X.Y.Z' (FMTK: version.format / version.value), got %r" % s)
+            elif top_version is None:
+                top_version = m.group(1)
             continue
         if s.startswith("Date:"):
-            if not re.match(r"^Date:\s*\d{4}-\d{2}-\d{2}\s*$", s):
-                rep.add("error", "changelog.txt:%d" % i, "date must be YYYY-MM-DD, got %r" % s)
+            if not _DATE_LINE.match(line):
+                rep.add("error", "changelog.txt:%d" % i, "date must be 'Date: YYYY-MM-DD' (FMTK: date.format), got %r" % s)
             continue
-        if not s or _DASHES.match(line):
+        mc = _CATEGORY_LINE.match(line)
+        if mc:
+            cname = mc.group("name")
+            if mc.group("indent") != "  ":
+                rep.add("warn", "changelog.txt:%d" % i, "category should be indented by exactly 2 spaces: '  %s:'" % cname)
+            if cname not in FMTK_CATEGORIES:
+                rep.add("warn", "changelog.txt:%d" % i,
+                        "non-standard category name %r (FMTK: category.nonstandard; standard names: %s)"
+                        % (cname, ", ".join(FMTK_CATEGORIES)))
+            if cname in seen_categories:
+                rep.add("warn", "changelog.txt:%d" % i, "duplicate category %r in this version block (FMTK: category.duplicate)" % cname)
+            seen_categories.add(cname)
+            current_category = cname
+            seen_entries.setdefault(cname, set())
             continue
-        if re.match(r"^[A-Za-z][A-Za-z ]*:$", s) or re.match(r"^-\s", s) or line.startswith(("  ", "\t")):
+        me = _ENTRY_LINE.match(line)
+        if me:
+            indent = len(me.group("indent"))
+            if indent < 4:
+                rep.add("warn", "changelog.txt:%d" % i,
+                        "entry should start with 4 spaces and '- ' (FMTK: entry.prefix), got %d spaces" % indent)
+            key = line.rstrip()
+            if current_category is not None:
+                if key in seen_entries[current_category]:
+                    rep.add("error", "changelog.txt:%d" % i,
+                            "duplicate entry in [%s] (FMTK: entry.duplicate): %s" % (current_category, s[:60]))
+                seen_entries[current_category].add(key)
             continue
-        rep.add("warn", "changelog.txt:%d" % i, "unrecognised line %r (categories are indented 2 spaces, entries 4+ spaces with '- ')" % s[:60])
+        if line.startswith((" ", "\t")):
+            continue  # continuation line or nested sub-entry
+        rep.add("warn", "changelog.txt:%d" % i,
+                "unrecognised line %r (categories are indented 2 spaces, entries 4 spaces + '- ')" % s[:60])
     if top_version and info and info.get("version") and top_version != info["version"]:
         rep.add("warn", "changelog.txt", "top changelog version %s does not match info.json version %s" % (top_version, info["version"]))
 

@@ -3,6 +3,8 @@
 # .research/, .markdownlintignore, .prettierignore, ...); only this file is kept.
 .*
 !.gitignore
+# CI workflow is tracked
+!.github/
 
 # --- Python -------------------------------------------------------------------
 __pycache__/

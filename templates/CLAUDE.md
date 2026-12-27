@@ -37,6 +37,8 @@ python {{SKILL_DIR}}/scripts/test.py run-tests . --ticks {{TICKS}}
 # python {{SKILL_DIR}}/scripts/typecheck.py .
 # optional FMTK check of changelog.txt + locale/*.cfg (exit 2 = FMTK not installed):
 # python {{SKILL_DIR}}/scripts/fmtk.py .
+# optional general Lua lint with selene + Factorio std (exit 2 = selene not installed):
+# python {{SKILL_DIR}}/scripts/lualint.py .
 ```
 
 - Report results only from the output of this run — never from memory or old logs.

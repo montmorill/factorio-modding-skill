@@ -134,16 +134,19 @@ def write_luarc(path, lib):
 
 def parse_output(text):
     text = _ANSI.sub("", text).replace("\r", "\n")
-    diags, summary = [], ""
+    diags, seen, summary = [], set(), ""
     for line in text.splitlines():
         s = line.strip()
         m = _DIAG.match(s)
         if m:
-            diags.append(m.groupdict())
+            d = m.groupdict()
+            key = (d["file"], d["line"], d["col"], d["level"], d["msg"])
+            if key not in seen:  # lua-language-server reports the same finding several times while indexing
+                seen.add(key)
+                diags.append(d)
             continue
         if _SUMMARY.search(s) and ">>>>" not in s:
             summary = s
-    # keep only one copy of each diagnostic with its continuation/context lines
     return diags, summary
 
 

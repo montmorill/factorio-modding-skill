@@ -15,7 +15,8 @@ elsewhere `python3`. All three are standard-library-only and accept `--help`.
 | Command | What it launches | Catches |
 |---|---|---|
 | `python scripts/lint.py MOD_DIR` | nothing (static) | bad `info.json`, broken JSON, locale parity, changelog grammar, known 2.1 Lua smells |
-| `python scripts/typecheck.py MOD_DIR [--gen]` | nothing (lua-language-server + FMTK types, optional) | misspelt fields, unknown event fields, nonexistent `defines.*`, nil-safety warnings; exit 2 = tooling missing |
+| `python scripts/typecheck.py MOD_DIR [--gen]` | nothing (lua-language-server + FMTK types, optional) | misspelt fields, unknown event fields, nonexistent `defines.*`, nil-safety warnings, undefined globals; exit 2 = tooling missing |
+| `python scripts/lualint.py MOD_DIR` | nothing (selene + Factorio std, optional) | general Lua lint: undefined/unused variables, duplicate keys, same-condition if/elseif, empty loops, parse errors; exit 2 = selene missing |
 | `python scripts/test.py check-data MOD_DIR` | `factorio --dump-data --check-unused-prototype-data` | data-stage errors, unknown prototype properties, mod not loading |
 | `python scripts/test.py run-tests MOD_DIR [--ticks N]` | `--create` a map, then `--benchmark --benchmark-ticks N` | control-stage Lua errors, failed `[TEST]` checks, no test results |
 | `python scripts/test.py test-scenario MOD_DIR SCENARIO [--ticks N] [--arg S]` | `factorio --test-scenario <mod>/<name> --test-ticks N` — headless **with a player** | `player.gui.*` code, player-related handlers; verdict via `script.finish_test(passed)` |
@@ -106,14 +107,26 @@ Guidelines:
 - Something that only happens "after a while" needs enough ticks: at speed 1 there are 60 ticks/s
   of game time, so `--ticks 600` simulates 10 game seconds as fast as the CPU allows.
 
-## Static type check (optional, no game launch)
+## Optional static analysis (no game launch)
 
-`lint.py` only knows a fixed list of 2.1 smells by regex. When the tooling is installed,
+`lint.py` only knows a fixed list of 2.1-specific smells by regex plus structural checks
+(info.json, locale parity, changelog). General Lua diagnostics come from real tools, all optional,
+all exit code **2 = skipped** when their tooling is missing — they never block the default loop:
+
+| Tool | Command | Finds |
+|---|---|---|
+| lua-language-server + FMTK types | `python scripts/typecheck.py MOD_DIR [--gen]` | typed API misuse: misspelt fields, wrong event fields, nonexistent `defines.*`, nil-safety, undefined globals, duplicate table keys |
+| selene + Factorio standard library | `python scripts/lualint.py MOD_DIR [--config FILE]` | general Lua lint: undefined/unused variables, duplicate keys, same-condition if/elseif, empty loops, multiple statements per line, parse errors; rules configurable |
+| FMTK changelog/locale LSP | `python scripts/fmtk.py MOD_DIR` | changelog and locale grammar diagnostics (see `editor-tooling.md`) |
+
+### `typecheck.py` (lua-language-server + FMTK type library)
+
 `python scripts/typecheck.py MOD_DIR [--gen]` runs **lua-language-server** over the mod with the
 **FMTK type library** and reports real type errors at `file:line` — misspelt fields, wrong event
-fields, nonexistent `defines.*`, nil-safety warnings — in a few seconds without starting Factorio.
-It is optional and never blocks the default loop: exit code 0 = clean, 1 = problems, **2 = skipped**
-(no lua-language-server or no type library; the message says what is missing).
+fields, nonexistent `defines.*`, nil-safety warnings, undefined globals — in a few seconds without
+starting Factorio. Exit code 0 = clean, 1 = problems, **2 = skipped** (no lua-language-server or no
+type library; the message says what is missing). Diagnostics are de-duplicated (LuaLS repeats the
+same finding while indexing). `--checklevel Hint` also shows unused-local/unused-function hints.
 
 - Looks for `lua-language-server` from `LLS`, PATH, or the newest
   `~/.vscode/extensions/sumneko.lua-*/server/bin/`; for the library: `FMTK_LIB` / `--lib`,
@@ -131,6 +144,34 @@ It is optional and never blocks the default loop: exit code 0 = clean, 1 = probl
   sections, invalid lines): `python scripts/fmtk.py MOD_DIR` runs it headless (`fmtk lsp --stdio`),
   `python scripts/fmtk.py` without arguments reports whether FMTK is installed and how to install
   it; exit 2 = FMTK missing, never a failure. See `editor-tooling.md`.
+
+### `lualint.py` (selene + Factorio standard library)
+
+For general Lua problems — the things a regex in `lint.py` cannot see — run a real Lua linter:
+
+```
+python scripts/lualint.py MOD_DIR [--config FILE] [--selene PATH] [--no-install]
+```
+
+- **selene** (Kampfkarren/selene, a single binary) is configured from `templates/selene/`:
+  `factorio.yml` is a Lua 5.2 standard library plus the Factorio engine globals (`game`, `script`,
+  `data`, `defines`, `storage`, `prototypes`, `settings`, `remote`, `commands`, `rendering`,
+  `helpers`, `log`, `serpent`, `mods`, `table.deepcopy`; `io`/`os`/`coroutine` removed), and
+  `selene.toml` sets `std = "factorio"` with per-rule severities. Rules can be overridden in the
+  mod's own `selene.toml` (used automatically) or with `--config FILE`.
+- Reports `file:line:col [error|warning] <lint>: <message>`: default errors are
+  `undefined_variable`, `duplicate_keys`, `ifs_same_cond`, `divide_by_zero`, `parse_error`; warnings
+  include `unused_variable`, `multiple_statements`, `empty_loop`, `shadowing`, `global_usage`.
+  Rule levels are `"allow"` / `"warn"` / `"deny"` under `[rules]` in `selene.toml`.
+- selene is looked up in `SELENE`, PATH, then the per-user cache; if missing it is downloaded once
+  from the official GitHub release (pinned 0.33.0, ~3 MB) unless `--no-install`. No network → exit 2.
+- Exit codes: 0 = no errors (warnings allowed, like `lint.py`), 1 = errors, 2 = skipped.
+- Known limit of the official selene build: Lua 5.2 syntax features are compiled out, so `goto`
+  and labels (valid in Factorio's Lua 5.2) show up as `parse_error`; everything else works.
+- Verified: example and template pass with 0 errors / 0 warnings; a probe with `storag`,
+  `{a = 1, a = 2}`, a same-condition `elseif`, an unused variable, a line with two statements and
+  an empty loop produced exactly those errors/warnings. `io`/`os`/`global.x` are **not** flagged by
+  this selene build — `typecheck.py` reports `io` and `storag` as undefined globals instead.
 
 ## Reading failures
 

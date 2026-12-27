@@ -1,0 +1,57 @@
+--- # Factorio 2.1 base-game standard library for selene (based on Lua 5.2).
+# Engine globals available to mod Lua (from the 2.1.28 runtime API: global_objects,
+# global_functions, plus the lualib helpers the engine exposes). io, os and coroutine are
+# removed: Factorio's Lua does not provide them.
+base: lua52
+name: factorio
+globals:
+  commands:
+    any: true
+  data:
+    any: true
+  defines:
+    any: true
+  game:
+    any: true
+  helpers:
+    any: true
+  localised_print:
+    any: true
+  log:
+    any: true
+  mods:
+    any: true
+  prototypes:
+    any: true
+  rcon:
+    any: true
+  remote:
+    any: true
+  rendering:
+    any: true
+  script:
+    any: true
+  serpent:
+    any: true
+  settings:
+    any: true
+  storage:
+    any: true
+  table_size:
+    any: true
+  # Factorio extends the Lua 5.2 table library with deepcopy (data stage: table.deepcopy)
+  table.deepcopy:
+    args:
+      - type: table
+    must_use: true
+  # present when debugging / profiling (FMTK sets them as diagnostics globals too)
+  __DebugAdapter:
+    any: true
+  __Profiler:
+    any: true
+  io:
+    removed: true
+  os:
+    removed: true
+  coroutine:
+    removed: true

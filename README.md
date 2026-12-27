@@ -17,9 +17,11 @@ that was run against the real game:
 ## Requirements
 
 - Factorio 2.1 installed locally (tested on **2.1.28**, Steam, Windows 11).
-- Python 3.9+ (`python` on Windows, `python3` elsewhere).
-- Internet once, to download the official API JSON (~4 MB per version; cached). Behind a proxy set
-  `HTTPS_PROXY=http://127.0.0.1:7897`.
+- Python 3.9+ (`python` on Windows, `python3` elsewhere). Standard library only.
+- Network only when needed: `lookup.py` reads the API JSON shipped with the game
+  (`<install>/doc-html/`); it downloads `https://lua-api.factorio.com/<version>/` only when that is
+  missing or a different `--version` is requested. The optional helpers download FMTK (via npx)
+  or selene once on first use. Behind a proxy set `HTTPS_PROXY=http://127.0.0.1:7897`.
 
 ## Install
 
@@ -41,11 +43,12 @@ Or point an agent at this folder directly. No build step, no dependencies.
 
 ```sh
 python scripts/env.py                                      # what was detected
-python scripts/lint.py examples/selftest-mod           # static lint
+python scripts/lint.py examples/selftest-mod           # static lint (Factorio-specific, zero deps)
 python scripts/test.py check examples/selftest-mod # data stage + control stage in game
 python scripts/test.py test-scenario examples/selftest-mod gui-smoke --arg hello  # with a player
 python scripts/lookup.py LuaEntity --member destroy --brief
 python scripts/typecheck.py examples/selftest-mod          # optional: needs lua-language-server + FMTK library
+python scripts/lualint.py examples/selftest-mod            # optional: selene + Factorio std (auto-downloads selene)
 python scripts/fmtk.py                                    # is FMTK installed? (install guide if not)
 python scripts/fmtk.py examples/selftest-mod              # optional: FMTK LSP changelog/locale diagnostics
 ```
@@ -72,13 +75,15 @@ references/               topic files loaded on demand
 scripts/
   env.py                  locate the game, detect the version, isolated sandbox
   fmtk.py                 FMTK status + install guide; FMTK LSP changelog/locale diagnostics
-  lint.py                 static lint (info.json, JSON, locale parity, changelog, 2.1 Lua smells)
+  lint.py                 static lint (info.json, JSON, locale parity, FMTK-aligned changelog, 2.1 Lua smells)
   lookup.py               exact API lookup from official JSON, per version, cached
+  lualint.py              optional general Lua lint: selene + Factorio standard library (templates/selene/)
   test.py                 check-data / run-tests / test-scenario / scan-log / check
   typecheck.py            optional static type check (lua-language-server + FMTK type library)
 templates/
   CLAUDE.md               project rules template for a mod repository
   new-mod/                minimal mod skeleton (passes all checks)
+  selene/                 selene config for Factorio: selene.toml + factorio.yml standard library
 examples/
   selftest-mod/           worked example with [TEST] checks for both stages
     scenarios/gui-smoke/  scenario for test-scenario: player + GUI frame + simulated click
@@ -94,6 +99,15 @@ examples/
   `--test-ticks` (the game exits 0 there; the harness still fails it).
 - `lookup.py` reads the installed game's `doc-html/` JSON when the version matches (offline);
   was exercised on runtime classes, prototype properties, events, defines and grep.
+- `lualint.py` (optional; selene 0.33 + `templates/selene/factorio.yml`) passes the example and the
+  template with 0 errors / 0 warnings, and flags undefined variables, duplicate table keys,
+  same-condition elseif (errors) and unused variables, multiple statements, empty loops (warnings);
+  a per-project `selene.toml` overrides rule severities; exits 2 when selene is unavailable.
+- `lint.py` no longer tries to be a general Lua linter: general Lua diagnostics belong to
+  `typecheck.py` / `lualint.py`, `lint.py` keeps Factorio-specific heuristics (setting_type,
+  empty `data:extend`, `category =`, `math.randomseed`, `__self`) plus structural checks, with
+  changelog rules aligned to FMTK's LSP (99-dash separators, standard categories, no trailing
+  separator, duplicate category/entry). `typecheck.py` de-duplicates LuaLS's repeated diagnostics.
 - `typecheck.py` (optional; needs lua-language-server from the VS Code `sumneko.lua` extension and
   an FMTK type library, `--gen` builds one with `npx`) passes on the example and the template,
   reports `event.created_entity`, `defines.inventory.no_such_slot` and `defines.comparator` as
@@ -112,5 +126,14 @@ examples/
 
 ## License
 
-Third-party material and its MIT notices: see `THIRD_PARTY_NOTICES.md`. Add your own `LICENSE`
-(e.g. MIT) before publishing this skill.
+[MIT](LICENSE). Third-party material and its MIT notices: see `THIRD_PARTY_NOTICES.md`.
+
+## Tests
+
+```sh
+python -m unittest discover -s tests -v
+```
+
+Zero-dependency unit tests for the scripts (lint rules, log scanning, API lookup, output parsing)
+and the docs (frontmatter, links). They do not need Factorio; the optional FMTK / selene /
+lua-language-server tests skip themselves when the tooling is absent. CI runs them on Linux.

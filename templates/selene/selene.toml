@@ -1,0 +1,15 @@
+# selene configuration for a Factorio mod (copy next to your mod's Lua files, together with
+# factorio.yml). Override with your own selene.toml in the mod folder or --config FILE.
+# Run:  python scripts/lualint.py MOD_DIR
+std = "factorio"
+
+# Severities: "allow" (off), "warn", "deny" (error). selene's defaults are kept except where
+# noted; uncomment to taste.
+[rules]
+# undefined_variable = "deny"        # default: error — typos in globals
+# unused_variable = "warn"           # default: warning
+# multiple_statements = "allow"      # several statements on one line (e.g. `local a = 1; local b = 2`)
+# shadowing = "allow"                # inner variable shadows an outer one
+# global_usage = "warn"              # writing a new global instead of a local / storage
+# empty_loop = "warn"
+# duplicate_keys = "deny"            # default: error

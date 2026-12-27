@@ -1,0 +1,25 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.9", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Byte-compile scripts
+        run: python -m compileall -q scripts tests
+      - name: Unit tests (no game / no network needed)
+        run: python -m unittest discover -s tests -v
+      - name: Static lint on the bundled template and example
+        run: |
+          python scripts/lint.py templates/new-mod
+          python scripts/lint.py examples/selftest-mod
