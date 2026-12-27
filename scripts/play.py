@@ -10,9 +10,11 @@ The game runs with its own config.ini / write-data / mods folder (only base + th
 player's saves, mods and settings are untouched. Close the game window to return; the script then
 prints the [TEST] lines and errors from the game log.
 
-Steam builds relaunch themselves on windowed start ("Steam requires game restart, restarting...")
-and the first process exits at once; the script waits for the real game process and watches the
-log. Ctrl+C stops waiting and leaves the game and the sandbox in place (the sandbox is printed).
+The Steam build would relaunch itself through Steam otherwise (which makes Steam show its
+"launch with custom parameters" dialog); the script writes steam_appid.txt (427520) into the
+sandbox, runs the game from there with SteamAppId/SteamGameId set, and still tolerates a restart
+by waiting for the game process by its command line. Ctrl+C stops waiting and leaves the game
+and the sandbox in place (the sandbox is printed).
 
 Exit codes: 0 = game ran and closed without log errors, 1 = log errors (or the game never started),
 2 = skipped (Factorio not found).
@@ -97,12 +99,19 @@ def main(argv=None):
     crop = os.path.join(env.DATA or "", "crop-cache.dat")
     if env.DATA and os.path.isfile(crop):
         shutil.copy2(crop, os.path.join(sb.write, "crop-cache.dat"))
+    # The Steam build restarts itself through Steam when launched from outside (SteamAPI_
+    # RestartAppIfNecessary), which makes Steam pop up a "launch with custom parameters" dialog.
+    # A steam_appid.txt in the working directory plus SteamAppId/SteamGameId env vars keep the game
+    # in this process: no restart, no dialog (verified on 2.1.28).
+    with open(os.path.join(sb.root, "steam_appid.txt"), "w", encoding="utf-8") as f:
+        f.write("427520\n")
+    launch_env = dict(os.environ, SteamAppId="427520", SteamGameId="427520")
     cmd = [env.EXE, "--config", sb.config, "--mod-directory", sb.mods, *extra]
     print("Starting Factorio %s with mod %s %s" % (env.version()[0], name, sb.infos[0]["version"]))
     print("  " + (" ".join(extra) if extra else "main menu (Single player -> New game)"))
     print("  sandbox: %s" % sb.root)
     print("  close the game window to return here (Ctrl+C leaves the game running).")
-    p = subprocess.Popen(cmd)
+    p = subprocess.Popen(cmd, cwd=sb.root, env=launch_env)
     marker = os.path.basename(sb.root)
     t0, saw_running, idle = time.time(), False, 0
     try:

@@ -203,9 +203,13 @@ python scripts/play.py MOD_DIR --save FILE           # load a save (a copy)
 - The first frame takes ~20–45 s (sound/graphics loading); the player's `crop-cache.dat` is copied
   into the sandbox to skip regenerating it. `--keep` keeps the sandbox, Ctrl+C stops waiting and
   leaves the game and sandbox in place.
-- Steam builds restart themselves on windowed start (`Steam requires game restart, restarting...`)
-  and the first process exits at once; `play.py` waits for the real game process via its command
-  line, so do not kill the process that returns immediately.
+- Steam builds: when started outside Steam, Factorio calls Steam's restart API
+  (`Steam requires game restart, restarting...`) and Steam pops its "launch with custom
+  parameters" confirmation every time — Steam has no setting to turn that dialog off. `play.py`
+  avoids the restart entirely: it writes `steam_appid.txt` (`427520`) into the sandbox, starts the
+  game with that as working directory and sets `SteamAppId` / `SteamGameId` to `427520`
+  (verified on 2.1.28: no restart line, no dialog). If the restart does happen, the first process
+  exits at once, so kill nothing there — the script waits for the game process by its command line.
 - `--scenario` runs the scenario's `control.lua` with a real player: `script.finish_test()` does
   nothing outside `--test-scenario`, so the window stays open for you to see and click (e.g. the
   `info-panel` scenario's Close button).
