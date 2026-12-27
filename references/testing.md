@@ -1,0 +1,184 @@
+# Testing a mod in the real game (headless, sandboxed)
+
+Scope: Factorio 2.1.x, base game. The commands below were run against Factorio **2.1.28**
+(Steam, Windows) and are the standard verification loop of this skill.
+
+A mod is not "done" because the code looks right. It is done when the installed game has loaded
+it (data stage) and run it (control stage) without errors, and its own checks passed. Everything
+here runs headless in a throwaway sandbox — the player's saves, mods and settings are never touched.
+
+## The three commands
+
+Run from the skill root (`scripts/` is this skill's `scripts` folder). On Windows use `python`,
+elsewhere `python3`. All three are standard-library-only and accept `--help`.
+
+| Command | What it launches | Catches |
+|---|---|---|
+| `python scripts/check_mod.py MOD_DIR` | nothing (static) | bad `info.json`, broken JSON, locale parity, changelog grammar, known 2.1 Lua smells |
+| `python scripts/factorio_test.py check-data MOD_DIR` | `factorio --dump-data --check-unused-prototype-data` | data-stage errors, unknown prototype properties, mod not loading |
+| `python scripts/factorio_test.py run-tests MOD_DIR [--ticks N]` | `--create` a map, then `--benchmark --benchmark-ticks N` | control-stage Lua errors, failed `[TEST]` checks, no test results |
+| `python scripts/factorio_test.py test-scenario MOD_DIR SCENARIO [--ticks N] [--arg S]` | `factorio --test-scenario <mod>/<name> --test-ticks N` — headless **with a player** | `player.gui.*` code, player-related handlers; verdict via `script.finish_test(passed)` |
+| `python scripts/factorio_test.py check MOD_DIR` | check-data + run-tests | everything except static-only checks |
+
+Typical loop after every change:
+
+```
+python scripts/check_mod.py path/to/my-mod
+python scripts/factorio_test.py check-data path/to/my-mod --expect item/my-item
+python scripts/factorio_test.py run-tests path/to/my-mod --ticks 120
+```
+
+Useful flags:
+
+- `--expect TYPE/NAME` (repeatable): fail unless `data.raw[TYPE][NAME]` exists, e.g. `--expect recipe/my-item`.
+- `--dump-to FILE`: save `data-raw-dump.json` (the full `data.raw` of the installed game + your mod) so you can search it.
+- `--allow-unused`: do not fail on "prototype value was not used" warnings (off by default on purpose — see below).
+- `--ticks N` (default 60): how many ticks the benchmark run simulates; `--seed S` (default 1) for reproducible maps.
+- `--keep`: keep the sandbox folder and print its path (inspect `write/factorio-current.log` yourself).
+- `--timeout S` (default 300): seconds per game launch.
+- `factorio_test.py scan-log LOGFILE`: parse any `factorio-current.log` without running the game.
+
+Exit code 0 = PASS, 1 = FAIL. Each run prints the first real error with its stage, mod file and
+line when the log has one (e.g. `control.lua:28: Error while running event my-mod::on_nth_tick(5): ...`).
+
+## How the sandbox works
+
+`scripts/fenv.py` finds the Factorio install (Steam libraries, standalone, installer;
+`FACTORIO_ROOT` / `FACTORIO_DATA` override) and reads the version from `data/base/info.json`.
+Every test run creates a temp folder containing:
+
+- its own `config.ini` — `read-data=<install>/data`, `write-data=<temp>/write` (so the log and
+  `script-output/` land in the sandbox, not in `%APPDATA%\Factorio`),
+- its own `mods/` folder with a copy of the mod under test and a generated `mod-list.json` (base + your mod),
+- `factorio.exe --config <that config> --mod-directory <that mods dir> ...`
+
+So the tests are safe to run while the game is open, and they never pick up the player's other mods.
+`python scripts/fenv.py` prints what was detected (install, version, DLC, cache folder).
+
+## Writing tests: the `[TEST]` convention
+
+`run-tests` passes only when at least one test reports. A mod reports from Lua with:
+
+```lua
+log("[TEST] PASS <name>")
+log("[TEST] FAIL <name>: <detail>")
+```
+
+`on_init` runs during `--create` (first launch). The `--benchmark` launch is a load of that map,
+so `on_load` runs there, not `on_init`. Tick handlers run during the benchmark. A small, working
+example is `examples/selftest-mod/control.lua`; copy its `check()` helper.
+
+```lua
+local function check(name, ok, detail)
+  if ok then log("[TEST] PASS " .. name)
+  else log("[TEST] FAIL " .. name .. ": " .. tostring(detail or "condition is false")) end
+end
+
+script.on_init(function()
+  storage.count = 0
+  check("on_init runs", storage.count == 0)
+end)
+
+script.on_nth_tick(5, function()
+  storage.count = storage.count + 1
+  if storage.count == 1 then
+    local e = game.surfaces[1].create_entity{name = "iron-chest", position = {x = 0, y = 0}}
+    storage.chest = e
+    check("create_entity", e ~= nil and e.valid)
+  elseif storage.count == 2 then
+    check("entity survives ticks", storage.chest ~= nil and storage.chest.valid)
+    script.on_nth_tick(5, nil)
+  end
+end)
+```
+
+Guidelines:
+
+- Tests live in the mod's own `control.lua` (guarded or cheap) or in a separate test mod copied
+  next to it; keep them out of the released zip if you ship.
+- Assert on behaviour (entity valid, inventory count, prototypes visible via `prototypes.*`), not on "no error happened".
+- Remember that `--create` and `--benchmark` are two separate launches: state you set up in
+  `on_init` and store in `storage` is still there in the benchmark run; plain Lua locals are not.
+- Prefer `script.on_nth_tick` over `on_tick`, and unregister when done.
+- For reload/save tests: store something in `storage` on tick k, and verify it in a `--benchmark`
+  run (load path) — the two-launch design already exercises save → load.
+- Something that only happens "after a while" needs enough ticks: at speed 1 there are 60 ticks/s
+  of game time, so `--ticks 600` simulates 10 game seconds as fast as the CPU allows.
+
+## Reading failures
+
+The harness classifies every log entry and prints the most useful line first:
+
+| Log text | Meaning |
+|---|---|
+| `Error Util.cpp:81: The mod ... caused a non-recoverable error.` + `Error while running event mod::event` + Lua message + traceback | runtime Lua error; the `where` is the top mod frame (`file:line`) |
+| `Error while loading recipe prototype "x" ...` | data-stage error in a prototype (the message says what is wrong) |
+| `Warning PrototypeLoader.cpp:...: Value ROOT.item.x.stack_sise was not used.` | misspelt / unknown prototype property — the game exits 0, the harness counts it as an error unless `--allow-unused` |
+| `Failed to load mod ...` / `Error ModManager.cpp` on the console | mod not loaded: broken `info.json`, missing dependency, syntax error in data stage |
+| `[TEST] FAIL ...` | a mod check reported a failure (name + detail are printed) |
+
+Exit code 0 from Factorio proves almost nothing on its own — unused-property warnings and some
+load failures print errors while still exiting 0. Always let the harness scan the log (it also
+scans the console output, because some load errors only appear there).
+
+To debug by hand: re-run with `--keep`, open the printed sandbox folder and read
+`write/factorio-current.log`.
+
+## Evidence levels — what you may claim
+
+Borrowed from probe methodology; report honestly:
+
+1. **Verified in this session** — `check_mod.py`, `check-data` and `run-tests` passed on the installed
+   game version (state the version from `fenv.py`).
+2. **Contract verified, behaviour not run** — the API names/signatures were confirmed with
+   `scripts/lookup_api.py <Symbol> --member <name>` against the official API JSON for that version,
+   but no game run covers the behaviour yet.
+3. **Documented only** — taken from a reference file or the wiki; not checked on this install.
+4. **Unverified / guessed** — do not present this as fact; check it or say so.
+
+Never report "works" from category 2–4. If a test cannot run (no game installed, GUI-only feature),
+say so explicitly. A probe failure (bad harness, missing flag) is not a mod failure — fix the probe first.
+
+## Testing with a player: `test-scenario`
+
+`run-tests` has no player, so `player.gui.*` code never executes there. The game's own test mode
+fixes that: `factorio --test-scenario <mod>/<name>` loads a scenario headless **with player 1**,
+and the scenario ends with `script.finish_test(passed)` (game exits 0 on pass, 1 on fail).
+`scripts/factorio_test.py test-scenario MOD_DIR SCENARIO [--ticks N] [--arg STRING]` wraps it:
+
+- A scenario is `<mod>/scenarios/<name>/control.lua` (its files are `__level__/control.lua` in the
+  log). The mod's own `data.lua` and `control.lua` load as usual — their `[TEST]` lines appear in
+  the same run.
+- Player 1 exists from the first tick (`on_player_created` fires with `player_index = 1`); it does
+  **not** exist yet at `on_init` time. Wait for it in `script.on_nth_tick(1, ...)` and unregister.
+- GUI elements are created for real and the tree/validity can be asserted, but nothing is drawn;
+  appearance still needs a human. `player.gui.screen["name"]` — bracket access for names with `-`.
+- **GUI events cannot be raised**: `script.raise_event(defines.events.on_gui_click, ...)` fails with
+  "can't be raised through script". Write the handler as a named local function, register it with
+  `script.on_event` and call it directly in the test with an event-shaped table
+  `{player_index = player.index, element = button}` (see `examples/selftest-mod/scenarios/gui-smoke/control.lua`).
+- `--test-ticks N` is a safety net: if the scenario never calls `finish_test`, the game still exits
+  0. The harness therefore requires the log line `Test passed` and reports "did not call
+  script.finish_test(passed) within N ticks" otherwise.
+- `--arg STRING` is readable in the scenario as `script.test_arg` (`--test-arg` in the game flags).
+- Do not ship `scenarios/` in the release zip (see `publishing.md`); `--test-save FILE` is the same
+  mode on a save and is not wrapped by the harness yet.
+
+## What headless runs cannot check
+
+- **Sprites and icons**: `--dump-data` does not load sprite files, so a missing PNG or a wrong
+  `icon_size` passes `check-data`. Verify visually in game, or at least check that paths exist in
+  `data/base/...` or your mod folder.
+- **GUI appearance**: `test-scenario` proves the GUI code runs and the element tree is right, but
+  nothing is rendered — layout, colours and hover effects still need a human in game.
+- **Multiplayer / desyncs**, real input, rendering (`rendering.*` draws nothing without a display).
+- For these, tell the user exactly what to click/see in game, or test with a real game session.
+
+## Debug helpers
+
+- `log(...)` writes to `factorio-current.log` (use `serpent.line(t)` for tables).
+- `log("[TEST-INFO] ...")` for diagnostic lines that the harness ignores.
+- In-game console for manual testing: `/c ...`, `/sc ...` (see `console-and-debug` facts in `pitfalls.md`).
+- `script.active_mods["base"]` / `prototypes` are reliable ways to branch on version/content at runtime.
+
+Related files: `pitfalls.md`, `api-lookup.md`, `publishing.md`.

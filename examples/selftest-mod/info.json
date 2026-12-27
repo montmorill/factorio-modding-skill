@@ -1,0 +1,9 @@
+{
+  "name": "example-selftest",
+  "version": "0.1.0",
+  "title": "Example Selftest",
+  "author": "example",
+  "description": "Minimal mod that shows the [TEST] reporting convention used by scripts/factorio_test.py.",
+  "factorio_version": "2.1",
+  "dependencies": ["base >= 2.1"]
+}
