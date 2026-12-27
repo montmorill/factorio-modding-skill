@@ -2,7 +2,7 @@
 
 Scope: Factorio 2.1.x, base game — `LuaRendering` / `LuaRenderObject` (shapes, text, sprites in the
 world) and custom chart tags. Tags: **API** = name, key or payload checked against the official
-2.1.28 API JSON (`scripts/lookup_api.py`); **game** = observed headless on 2.1.28 during this
+2.1.28 API JSON (`scripts/lookup.py`); **game** = observed headless on 2.1.28 during this
 skill's probes; **docs** = official class/auxiliary docs; **(unverified)** = none of these.
 Nothing is drawn without a display, so how a drawing *looks* still needs a real game session.
 

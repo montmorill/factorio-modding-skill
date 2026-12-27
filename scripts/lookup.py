@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
 """Look up exact contracts in the official Factorio API JSON (schema api_version 6). Standard library only.
 
-  python lookup_api.py LuaEntity --member destroy
-  python lookup_api.py LuaEntity --member destroy --brief
-  python lookup_api.py ItemPrototype --stage prototype --member stack_size
-  python lookup_api.py --grep split --stage runtime
-  python lookup_api.py LuaEntity --members
-  python lookup_api.py on_entity_died
-  python lookup_api.py defines --member inventory
-  python lookup_api.py defines                (list all define group names)
+  python lookup.py LuaEntity --member destroy
+  python lookup.py LuaEntity --member destroy --brief
+  python lookup.py ItemPrototype --stage prototype --member stack_size
+  python lookup.py --grep split --stage runtime
+  python lookup.py LuaEntity --members
+  python lookup.py on_entity_died
+  python lookup.py defines --member inventory
+  python lookup.py defines                (list all define group names)
 
 The JSON snapshot for a version is taken from the installed game first: `<install>/doc-html/<stage>-api.json`
 (the Steam/standalone install ships it since 2.0.x) is used when its application_version matches. Otherwise
 it is downloaded from https://lua-api.factorio.com/<version>/<stage>-api.json and cached in a per-user
 folder (~/.cache/factorio-modding-skill/api on Unix, %LOCALAPPDATA%\\factorio-modding-skill\\api on
-Windows). The version defaults to the locally installed Factorio (fenv.py). Use --version latest to
+Windows). The version defaults to the locally installed Factorio (env.py). Use --version latest to
 resolve the newest release from lua-api.
 
 Symbols are sorted alphabetically in the JSON, NOT in the order shown on the website; the `order`
@@ -32,7 +32,7 @@ import urllib.error
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import fenv  # noqa: E402
+import env  # noqa: E402
 
 BASE_URL = "https://lua-api.factorio.com"
 API_VERSION = 6
@@ -51,16 +51,16 @@ class LookupError_(Exception):
 
 
 def _default_version():
-    if fenv.ROOT and fenv.EXE:
+    if env.ROOT and env.EXE:
         try:
-            return fenv.version()[0]
+            return env.version()[0]
         except Exception:
             pass
     return "latest"
 
 
 def _cache_root(api_dir):
-    return api_dir or os.path.join(fenv.cache_dir(), "api")
+    return api_dir or os.path.join(env.cache_dir(), "api")
 
 
 def _snapshot_path(api_dir, version, stage):
@@ -70,7 +70,7 @@ def _snapshot_path(api_dir, version, stage):
 def _download(url, dest, timeout=120):
     os.makedirs(os.path.dirname(dest), exist_ok=True)
     tmp = dest + ".part"
-    req = urllib.request.Request(url, headers={"User-Agent": "factorio-modding-skill/lookup_api"})
+    req = urllib.request.Request(url, headers={"User-Agent": "factorio-modding-skill/lookup"})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         data = resp.read()
     with open(tmp, "wb") as f:
@@ -93,9 +93,9 @@ def _validate(data, stage, url):
 
 def _local_doc_path(stage):
     """The API JSON shipped with the installed game (`<install>/doc-html/<stage>-api.json`), if any."""
-    if not (fenv.ROOT and fenv.EXE):
+    if not (env.ROOT and env.EXE):
         return None
-    p = os.path.join(fenv.ROOT, "doc-html", stage + "-api.json")
+    p = os.path.join(env.ROOT, "doc-html", stage + "-api.json")
     return p if os.path.isfile(p) else None
 
 

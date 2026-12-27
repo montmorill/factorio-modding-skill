@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Factorio environment detection and isolated headless sandbox. Standard library only (Python 3.9+).
 
-  python fenv.py            print what was detected (install, data folder, version, DLC)
-  python fenv.py --json     the same as JSON
+  python env.py            print what was detected (install, data folder, version, DLC)
+  python env.py --json     the same as JSON
 
 Other scripts in this skill import this module. Resolution order, shared by every tool:
 

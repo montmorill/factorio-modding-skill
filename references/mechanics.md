@@ -10,8 +10,8 @@ contracts. Every section carries its source tag.
 | `[derived]` | arithmetic from `[local]` values in this file |
 | `[wiki]` | from the Factorio wiki as recorded in the lex reference (`mechanics.md`, `enemies-and-evolution.md`); **not re-verified locally** |
 
-Use `python scripts/factorio_test.py check-data MOD_DIR --dump-to dump.json` to re-read any of
-these from your own install (searchable `data.raw`), and `scripts/lookup_api.py <Prototype>
+Use `python scripts/test.py check-data MOD_DIR --dump-to dump.json` to re-read any of
+these from your own install (searchable `data.raw`), and `scripts/lookup.py <Prototype>
 --stage prototype --member <name>` for the prototype field contracts.
 
 ## Belts and logistics
@@ -99,7 +99,7 @@ All values `[local]` (the lab's `researching_speed` default 1 is from the API JS
 - Resource `minable.mining_time`: 1 s for iron ore, copper ore, coal, stone, crude oil; 2 s for
   uranium ore (needs `sulfuric-acid`) `[local]`.
 - Resource drain: `MiningDrillPrototype.resource_drain_rate_percent` defaults to 100 (must be 1–100)
-  `[local]`. There is **no `hardness` field** on resource prototypes in 2.1 (`lookup_api.py --grep
+  `[local]`. There is **no `hardness` field** on resource prototypes in 2.1 (`lookup.py --grep
   hardness` finds nothing). The 50 % drain big mining drill is Space Age.
 
 ## Power, steam and heat

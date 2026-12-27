@@ -1,5 +1,5 @@
 -- Control stage: reports results as log("[TEST] PASS <name>") / log("[TEST] FAIL <name>: <detail>").
--- scripts/factorio_test.py run-tests picks these lines up from the game log.
+-- scripts/test.py run-tests picks these lines up from the game log.
 
 local function check(name, ok, detail)
   if ok then

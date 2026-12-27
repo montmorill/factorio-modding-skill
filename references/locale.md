@@ -2,7 +2,7 @@
 
 Scope: Factorio 2.1.x, base game — where translations live, how keys are looked up, `LocalisedString`
 in Lua and prototypes, built-in placeholders and plurals; Space Age content (e.g. quality names) is
-out of scope. Tags: **API** = checked against the 2.1.28 API JSON (`scripts/lookup_api.py`);
+out of scope. Tags: **API** = checked against the 2.1.28 API JSON (`scripts/lookup.py`);
 **wiki** = Factorio wiki (Tutorial:Localisation, linked from `api-lookup.md`); **data** = observed
 in the installed 2.1.28 game files (`data/base/locale/en`, `data/core/locale/en`) or this skill's scripts.
 
@@ -11,7 +11,7 @@ in the installed 2.1.28 game files (`data/base/locale/en`, `data/core/locale/en`
 - `locale/<language-code>/<any-name>.cfg`; every `.cfg` file in that folder is read (**wiki**, **data**).
   Codes are folders: `en`, `de`, `fr`, `ru`, `zh-CN`, `es-ES`, `pt-BR`, `ja`, `ko`, `pl`, `uk`, …
 - **`en` is the fallback.** Give every key an English entry; add other languages only if you can
-  maintain them (no need for `de` unless the user asks). `scripts/check_mod.py` warns when `en` is
+  maintain them (no need for `de` unless the user asks). `scripts/lint.py` warns when `en` is
   missing, when another language misses keys present elsewhere (locale parity), or has extra keys.
 - `[category]` starts a section; `key=value` lines follow; `#` or `;` at line start is a comment.
 - No spaces around `=`: whitespace becomes part of the key/value (`title =X` defines key `"title "`).
@@ -129,7 +129,7 @@ taken=__1__ __plural_for_parameter__1__{1=widget|rest=widgets}__ taken
 - **No hard-coded player-visible text in Lua**: `player.print({"my-mod.welcome"})`,
   `caption = {"my-mod.title"}`, `tooltip = {"my-mod.hint"}`, `rendering.draw_text{text = {"my-mod.label"}}`.
   Every key must exist in `locale/en/*.cfg`.
-- Keep every language at the same key set (`check_mod.py` warns on parity) and parameter
+- Keep every language at the same key set (`lint.py` warns on parity) and parameter
   placeholders identical across translations.
 - Name custom categories after the mod (`[my-mod]`) to avoid colliding with base categories.
 - `localised_name` / `localised_description` on a prototype override the locale lookup; use them

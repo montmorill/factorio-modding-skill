@@ -168,15 +168,15 @@ for `factorio --dap`. Zed: only via factorio-rs. VS Code: the FMTK extension is 
 
 ## How this skill uses these facts
 
-- `scripts/lookup_api.py` reads the installed game's `<install>/doc-html/<stage>-api.json` when its
+- `scripts/lookup.py` reads the installed game's `<install>/doc-html/<stage>-api.json` when its
   version matches, so contract lookup works offline; otherwise it downloads and caches the JSON.
 - `--test-scenario` / `--test-save` (see `testing.md`) are the game's own headless test entry point
-  **with a player** and `script.finish_test(passed)` deciding the exit code. `factorio_test.py
+  **with a player** and `script.finish_test(passed)` deciding the exit code. `test.py
   test-scenario MOD_DIR NAME` wraps `--test-scenario` (player exists from the first tick, GUI events
   cannot be raised through script, `--test-ticks` timeout exits 0 and is therefore treated as
   unfinished); use it for GUI and other player-dependent code. `run-tests` uses `--create` +
   `--benchmark` (no player).
-- For static checks in CI, the FMTK/EmmyLua route is the recommended one; `check_mod.py` stays
+- For static checks in CI, the FMTK/EmmyLua route is the recommended one; `lint.py` stays
   dependency-free and only lints what regexes can catch.
 
 Related files: `testing.md`, `api-lookup.md`, `pitfalls.md`.

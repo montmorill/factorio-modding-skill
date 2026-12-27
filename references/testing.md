@@ -14,18 +14,18 @@ elsewhere `python3`. All three are standard-library-only and accept `--help`.
 
 | Command | What it launches | Catches |
 |---|---|---|
-| `python scripts/check_mod.py MOD_DIR` | nothing (static) | bad `info.json`, broken JSON, locale parity, changelog grammar, known 2.1 Lua smells |
-| `python scripts/factorio_test.py check-data MOD_DIR` | `factorio --dump-data --check-unused-prototype-data` | data-stage errors, unknown prototype properties, mod not loading |
-| `python scripts/factorio_test.py run-tests MOD_DIR [--ticks N]` | `--create` a map, then `--benchmark --benchmark-ticks N` | control-stage Lua errors, failed `[TEST]` checks, no test results |
-| `python scripts/factorio_test.py test-scenario MOD_DIR SCENARIO [--ticks N] [--arg S]` | `factorio --test-scenario <mod>/<name> --test-ticks N` — headless **with a player** | `player.gui.*` code, player-related handlers; verdict via `script.finish_test(passed)` |
-| `python scripts/factorio_test.py check MOD_DIR` | check-data + run-tests | everything except static-only checks |
+| `python scripts/lint.py MOD_DIR` | nothing (static) | bad `info.json`, broken JSON, locale parity, changelog grammar, known 2.1 Lua smells |
+| `python scripts/test.py check-data MOD_DIR` | `factorio --dump-data --check-unused-prototype-data` | data-stage errors, unknown prototype properties, mod not loading |
+| `python scripts/test.py run-tests MOD_DIR [--ticks N]` | `--create` a map, then `--benchmark --benchmark-ticks N` | control-stage Lua errors, failed `[TEST]` checks, no test results |
+| `python scripts/test.py test-scenario MOD_DIR SCENARIO [--ticks N] [--arg S]` | `factorio --test-scenario <mod>/<name> --test-ticks N` — headless **with a player** | `player.gui.*` code, player-related handlers; verdict via `script.finish_test(passed)` |
+| `python scripts/test.py check MOD_DIR` | check-data + run-tests | everything except static-only checks |
 
 Typical loop after every change:
 
 ```
-python scripts/check_mod.py path/to/my-mod
-python scripts/factorio_test.py check-data path/to/my-mod --expect item/my-item
-python scripts/factorio_test.py run-tests path/to/my-mod --ticks 120
+python scripts/lint.py path/to/my-mod
+python scripts/test.py check-data path/to/my-mod --expect item/my-item
+python scripts/test.py run-tests path/to/my-mod --ticks 120
 ```
 
 Useful flags:
@@ -36,14 +36,14 @@ Useful flags:
 - `--ticks N` (default 60): how many ticks the benchmark run simulates; `--seed S` (default 1) for reproducible maps.
 - `--keep`: keep the sandbox folder and print its path (inspect `write/factorio-current.log` yourself).
 - `--timeout S` (default 300): seconds per game launch.
-- `factorio_test.py scan-log LOGFILE`: parse any `factorio-current.log` without running the game.
+- `test.py scan-log LOGFILE`: parse any `factorio-current.log` without running the game.
 
 Exit code 0 = PASS, 1 = FAIL. Each run prints the first real error with its stage, mod file and
 line when the log has one (e.g. `control.lua:28: Error while running event my-mod::on_nth_tick(5): ...`).
 
 ## How the sandbox works
 
-`scripts/fenv.py` finds the Factorio install (Steam libraries, standalone, installer;
+`scripts/env.py` finds the Factorio install (Steam libraries, standalone, installer;
 `FACTORIO_ROOT` / `FACTORIO_DATA` override) and reads the version from `data/base/info.json`.
 Every test run creates a temp folder containing:
 
@@ -53,7 +53,7 @@ Every test run creates a temp folder containing:
 - `factorio.exe --config <that config> --mod-directory <that mods dir> ...`
 
 So the tests are safe to run while the game is open, and they never pick up the player's other mods.
-`python scripts/fenv.py` prints what was detected (install, version, DLC, cache folder).
+`python scripts/env.py` prints what was detected (install, version, DLC, cache folder).
 
 ## Writing tests: the `[TEST]` convention
 
@@ -128,10 +128,10 @@ To debug by hand: re-run with `--keep`, open the printed sandbox folder and read
 
 Borrowed from probe methodology; report honestly:
 
-1. **Verified in this session** — `check_mod.py`, `check-data` and `run-tests` passed on the installed
-   game version (state the version from `fenv.py`).
+1. **Verified in this session** — `lint.py`, `check-data` and `run-tests` passed on the installed
+   game version (state the version from `env.py`).
 2. **Contract verified, behaviour not run** — the API names/signatures were confirmed with
-   `scripts/lookup_api.py <Symbol> --member <name>` against the official API JSON for that version,
+   `scripts/lookup.py <Symbol> --member <name>` against the official API JSON for that version,
    but no game run covers the behaviour yet.
 3. **Documented only** — taken from a reference file or the wiki; not checked on this install.
 4. **Unverified / guessed** — do not present this as fact; check it or say so.
@@ -144,7 +144,7 @@ say so explicitly. A probe failure (bad harness, missing flag) is not a mod fail
 `run-tests` has no player, so `player.gui.*` code never executes there. The game's own test mode
 fixes that: `factorio --test-scenario <mod>/<name>` loads a scenario headless **with player 1**,
 and the scenario ends with `script.finish_test(passed)` (game exits 0 on pass, 1 on fail).
-`scripts/factorio_test.py test-scenario MOD_DIR SCENARIO [--ticks N] [--arg STRING]` wraps it:
+`scripts/test.py test-scenario MOD_DIR SCENARIO [--ticks N] [--arg STRING]` wraps it:
 
 - A scenario is `<mod>/scenarios/<name>/control.lua` (its files are `__level__/control.lua` in the
   log). The mod's own `data.lua` and `control.lua` load as usual — their `[TEST]` lines appear in

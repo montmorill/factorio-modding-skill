@@ -10,9 +10,9 @@ Skill folder: `{{SKILL_DIR}}` (contains `scripts/` and `references/`).
 
 ## Sources of truth
 
-- API contracts: `python {{SKILL_DIR}}/scripts/lookup_api.py <Symbol> [--member <name>]` (official API
+- API contracts: `python {{SKILL_DIR}}/scripts/lookup.py <Symbol> [--member <name>]` (official API
   JSON for the installed version). Never guess API names — look them up.
-- Installed game data: `python {{SKILL_DIR}}/scripts/factorio_test.py check-data . --dump-to dump.json`
+- Installed game data: `python {{SKILL_DIR}}/scripts/test.py check-data . --dump-to dump.json`
   writes the full `data.raw` of this installation plus this mod.
 - Official docs: see `{{SKILL_DIR}}/references/api-lookup.md` for the URL map.
 - Verified traps: read `{{SKILL_DIR}}/references/pitfalls.md` before writing Lua.
@@ -29,10 +29,10 @@ throwaway sandbox copies, never in the real mods folder.
 Run from the mod folder; all three must pass:
 
 ```
-python {{SKILL_DIR}}/scripts/check_mod.py .
-python {{SKILL_DIR}}/scripts/factorio_test.py check-data .
-python {{SKILL_DIR}}/scripts/factorio_test.py run-tests . --ticks {{TICKS}}
-# GUI / player code: python {{SKILL_DIR}}/scripts/factorio_test.py test-scenario . <scenario-name>
+python {{SKILL_DIR}}/scripts/lint.py .
+python {{SKILL_DIR}}/scripts/test.py check-data .
+python {{SKILL_DIR}}/scripts/test.py run-tests . --ticks {{TICKS}}
+# GUI / player code: python {{SKILL_DIR}}/scripts/test.py test-scenario . <scenario-name>
 ```
 
 - Report results only from the output of this run — never from memory or old logs.

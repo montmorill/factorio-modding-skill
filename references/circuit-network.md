@@ -2,7 +2,7 @@
 
 Scope: Factorio 2.1.x, base game — wires, `LuaCircuitNetwork`, `LuaWireConnector`, combinator
 control behaviors and combinator gameplay rules; DLC-only modes are marked and out of scope. Tags:
-**API** = checked against the official 2.1.28 API JSON (`scripts/lookup_api.py`); **game** =
+**API** = checked against the official 2.1.28 API JSON (`scripts/lookup.py`); **game** =
 observed headless on 2.1.28 in this skill's probes; **wiki** = Factorio wiki mechanics
 (re-expressed, not re-checked); **(unverified)** = none.
 

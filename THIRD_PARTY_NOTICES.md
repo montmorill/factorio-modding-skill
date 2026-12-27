@@ -7,8 +7,8 @@ Their copyright notices and the MIT license are reproduced below.
 |---|---|
 | [Marcel1853/MySkillsAi-s](https://github.com/Marcel1853/MySkillsAi-s) | Reference material (data stage, runtime API, GUI, circuit network, trains, rendering, locale, testing/publishing, pitfalls) translated to English and corrected for Factorio 2.1.28; `templates/CLAUDE.md` adapted from its CLAUDE.md template. |
 | [Dev-iL/factorio-modding-skills](https://github.com/Dev-iL/factorio-modding-skills) | Test harness design (`check-data` / `run-tests` / log scanning), verification-gate ideas and reference material (graveyard, licensing, migration notes). |
-| [AleCadz/factorio-skill](https://github.com/AleCadz/factorio-skill) | `scripts/fenv.py` game-location logic and the isolated `Instance` sandbox concept it introduced. |
-| [NurNichtWilly/facmodkit](https://github.com/NurNichtWilly/facmodkit) | `scripts/lookup_api.py` lookup logic (parent-chain member lookup, schema checks) and the exact-version API JSON snapshot approach. |
+| [AleCadz/factorio-skill](https://github.com/AleCadz/factorio-skill) | `scripts/env.py` game-location logic and the isolated `Instance` sandbox concept it introduced. |
+| [NurNichtWilly/facmodkit](https://github.com/NurNichtWilly/facmodkit) | `scripts/lookup.py` lookup logic (parent-chain member lookup, schema checks) and the exact-version API JSON snapshot approach. |
 | [SirEdvin/factorio-modding-skills](https://github.com/SirEdvin/factorio-modding-skills) | Probe methodology, failure classification and evidence-level rules. |
 | [chrisliebaer/factorio-modding-skill](https://github.com/chrisliebaer/factorio-modding-skill) | Concept of rendering API JSON into a compact, version-pinned, searchable form. |
 | [Jaer985/factorio-modding-skill](https://github.com/Jaer985/factorio-modding-skill) | Release-gate and Mod Portal upload facts (generic parts only; no personal data was taken). |

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Headless tests for a Factorio mod against the locally installed game, in an isolated sandbox.
 
-  python factorio_test.py check-data    MOD_DIR [--expect TYPE/NAME]... [--allow-unused] [--dump-to FILE]
-  python factorio_test.py run-tests     MOD_DIR [--ticks N] [--seed S]
-  python factorio_test.py test-scenario MOD_DIR SCENARIO [--ticks N] [--arg STRING]
-  python factorio_test.py scan-log      LOGFILE
-  python factorio_test.py check         MOD_DIR [--ticks N]        (check-data + run-tests)
+  python test.py check-data    MOD_DIR [--expect TYPE/NAME]... [--allow-unused] [--dump-to FILE]
+  python test.py run-tests     MOD_DIR [--ticks N] [--seed S]
+  python test.py test-scenario MOD_DIR SCENARIO [--ticks N] [--arg STRING]
+  python test.py scan-log      LOGFILE
+  python test.py check         MOD_DIR [--ticks N]        (check-data + run-tests)
 
 check-data  runs `factorio --dump-data --check-unused-prototype-data` with the mod loaded and
             passes when the game exits 0, the log has no errors, the mod actually loaded, and
@@ -40,7 +40,7 @@ import shutil
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import fenv  # noqa: E402
+import env  # noqa: E402
 
 TEST_MARK = "[TEST]"
 
@@ -167,7 +167,7 @@ def _mod_label(info):
 # --------------------------------------------------------------------------- commands
 
 def cmd_check_data(args):
-    with fenv.Sandbox([args.mod_dir], keep=args.keep) as sb:
+    with env.Sandbox([args.mod_dir], keep=args.keep) as sb:
         info = sb.infos[0]
         name = _mod_label(info)
         r = sb.run("--dump-data", "--check-unused-prototype-data", timeout=args.timeout)
@@ -206,14 +206,14 @@ def cmd_check_data(args):
         if dump_to:
             os.makedirs(os.path.dirname(os.path.abspath(dump_to)), exist_ok=True)
             shutil.copyfile(dump, dump_to)
-        v = fenv.version()[0]
+        v = env.version()[0]
         print("PASS data stage: %s loaded on Factorio %s; exit code 0; data-raw-dump.json parsed (%d prototype types); no log errors"
               % (name, v, len(raw)))
         return 0
 
 
 def cmd_run_tests(args):
-    with fenv.Sandbox([args.mod_dir], keep=args.keep) as sb:
+    with env.Sandbox([args.mod_dir], keep=args.keep) as sb:
         info = sb.infos[0]
         name = _mod_label(info)
         map_zip = os.path.join(sb.root, "test-map.zip")
@@ -254,7 +254,7 @@ def cmd_run_tests(args):
             print("FAIL in-game tests: %s reported no results; control.lua must call log(\"%s PASS <name>\") (see references/testing.md)"
                   % (name, TEST_MARK))
             return 1
-        v = fenv.version()[0]
+        v = env.version()[0]
         print("PASS in-game tests: %s on Factorio %s: %d test(s) passed over %d ticks; no log errors"
               % (name, v, len(unique), args.ticks))
         return 0
@@ -278,7 +278,7 @@ def cmd_test_scenario(args):
         print("FAIL test scenario: no %s (a scenario is <mod>/scenarios/<name>/control.lua)"
               % os.path.join("scenarios", args.scenario, "control.lua"))
         return 1
-    with fenv.Sandbox([args.mod_dir], keep=args.keep) as sb:
+    with env.Sandbox([args.mod_dir], keep=args.keep) as sb:
         info = sb.infos[0]
         name = _mod_label(info)
         launch = ["--test-scenario", "%s/%s" % (info["name"], args.scenario), "--test-ticks", str(args.ticks)]
@@ -318,7 +318,7 @@ def cmd_test_scenario(args):
             print("FAIL test scenario: %s scenario '%s': %s" % (name, args.scenario, "; ".join(reasons)))
             print("next step: fix the first error or check above, then re-run test-scenario")
             return 1
-        v = fenv.version()[0]
+        v = env.version()[0]
         print("PASS test scenario: %s scenario '%s' on Factorio %s: Test passed at tick %s; %d [TEST] check(s) passed; no log errors"
               % (name, args.scenario, v, verdict.group(2), len(unique)))
         return 0

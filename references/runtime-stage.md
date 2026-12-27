@@ -1,10 +1,10 @@
 # Runtime stage — control.lua, storage, events
 
 Scope: Factorio 2.1.x base, verified against official API JSON 2.1.28 where marked.
-DLC content is not covered; use `lookup_api.py` and the official docs.
+DLC content is not covered; use `lookup.py` and the official docs.
 
 Classes, methods, attributes, event fields and defines below were contract-checked against the
-2.1.28 runtime API JSON (`scripts/lookup_api.py`); lifecycle and `storage` rules come from the
+2.1.28 runtime API JSON (`scripts/lookup.py`); lifecycle and `storage` rules come from the
 official auxiliary pages. If this file and the JSON disagree, the JSON wins.
 
 ## What runs when a save starts
@@ -128,7 +128,7 @@ A filter list is an array of tables of the **same** kind: `{filter = "name" | "t
 "ghost_name" | "ghost_type" | "rail" | "rail-signal" | "rolling-stock" | "vehicle" | "turret" |
 "crafting-machine" | "wall-connectable" | "transport-belt-connectable" |
 "circuit-network-connectable" | "robot-with-logistics-interface", name/type = …, invert = bool?,
-mode = "or" | "and"?}`. Only events that document a `filter` accept one (`lookup_api.py <event>`
+mode = "or" | "and"?}`. Only events that document a `filter` accept one (`lookup.py <event>`
 shows it): `on_built_entity`, `on_player_mined_entity`, `on_entity_died`, `on_entity_cloned`,
 `on_entity_damaged`, `on_marked_for_deconstruction`, … do; `on_player_crafted_item` does not.
 Pass filters to `on_event(..., filters)` or afterwards with `script.set_event_filter`; re-registering
@@ -172,7 +172,7 @@ registration): `script.on_event(defines.events.on_built_entity, M.on_built_entit
 | `on_gui_click` | `element`, `player_index`, `button`, `alt`, `control`, `shift` |
 
 Robots, script actions, cloning and revival raise **different** events than a player build — cover
-every path, and look any event up with `lookup_api.py on_<name> --brief`.
+every path, and look any event up with `lookup.py on_<name> --brief`.
 
 ## Object validity
 
@@ -337,7 +337,7 @@ if not ok then log("ERR " .. tostring(err)) end
 
 `pcall` around risky calls (a missing inventory, a wrapper field that does not exist) turns an
 engine error into a value you can log. `log()` also accepts `LocalisedString` tables.
-`scripts/factorio_test.py scan-log FILE` parses a log for errors and `[TEST]` lines without
+`scripts/test.py scan-log FILE` parses a log for errors and `[TEST]` lines without
 launching the game.
 
 ## Code that runs every tick — performance
@@ -363,7 +363,7 @@ are identical on every load, including a multiplayer join.
 
 ## Tests in the game
 
-`scripts/factorio_test.py run-tests MOD_DIR [--ticks N]` creates a fresh map (`--create`, so
+`scripts/test.py run-tests MOD_DIR [--ticks N]` creates a fresh map (`--create`, so
 `on_init` runs), then loads it with `--benchmark --benchmark-ticks N` (`on_load` runs, then tick
 handlers). It passes only when both launches exit 0, nothing is logged as an error, no test failed
 and **at least one** test reported. Report from Lua:

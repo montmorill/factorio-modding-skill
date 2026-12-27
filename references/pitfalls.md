@@ -3,8 +3,8 @@
 Scope: Factorio 2.1.28, base game (Space Age / elevated-rails modules are out of scope; see the last section).
 How to use this file:
 1. Read the section for the area you are about to touch **before** writing code; every row is Symptom → Cause → Fix.
-2. Tags: `[2.1.28]` = observed on the installed 2.1.28 game (errors quoted verbatim); `[API]` = confirmed in the official 2.1.28 API JSON with `scripts/lookup_api.py`; `[game]` = in-game/headless test on 2.1.19–2.1.20 (Marcel1853 reference); `[docs]` = official auxiliary docs or changelog; `(unverified)` = none of these.
-3. If a row disagrees with the API, the API wins — re-check with `python scripts/lookup_api.py <Symbol> --member <name>`.
+2. Tags: `[2.1.28]` = observed on the installed 2.1.28 game (errors quoted verbatim); `[API]` = confirmed in the official 2.1.28 API JSON with `scripts/lookup.py`; `[game]` = in-game/headless test on 2.1.19–2.1.20 (Marcel1853 reference); `[docs]` = official auxiliary docs or changelog; `(unverified)` = none of these.
+3. If a row disagrees with the API, the API wins — re-check with `python scripts/lookup.py <Symbol> --member <name>`.
 
 ## Lua and lifecycle
 
@@ -25,17 +25,17 @@ How to use this file:
 | A scenario `remote.call`s a mod before its data exists | the scenario `on_init` runs before the mods' `on_init`, and a mod's `storage` is created in its own `on_init` | do scenario setup on the first tick and re-register in `on_load`; the mod creates missing tables defensively `[game][docs]` |
 | Table key built as `x .. ":" .. y` misses rows | Factorio's Lua prints `-0` as `"-0"` | round/normalise coordinates and add `0` before building string keys `[game]` |
 | `on_entity_settings_pasted` never fires for a script copy | `LuaEntity.copy_settings()` does not raise the event | make the copy logic a normal function and call it yourself `[game]` |
-| `event.new_state` / `event.player_index` nil | events have different payloads; `on_train_changed_state` carries only `old_state`, `on_entity_died` has no `player_index` | look up the event with `lookup_api.py <event>`; new train state is `event.train.state` `[API]` |
+| `event.new_state` / `event.player_index` nil | events have different payloads; `on_train_changed_state` carries only `old_state`, `on_entity_died` has no `player_index` | look up the event with `lookup.py <event>`; new train state is `event.train.state` `[API]` |
 | `game.paused`, `game.ticks_per_second`, `player.online` are nil | removed / never existed | `game.tick_paused`, `player.connected`; 60 ticks = 1 s at game speed 1 `[API]` |
-| `defines.comparator`, `defines.quality`, `defines.circuit_connector`, `defines.train_state.path_lost` | no such defines | comparators are `ComparatorString` literals (`=`, `>`, `<`, `≥`, `≤`, `≠` …), quality is a plain string, check names with `lookup_api.py --grep` `[API]` |
+| `defines.comparator`, `defines.quality`, `defines.circuit_connector`, `defines.train_state.path_lost` | no such defines | comparators are `ComparatorString` literals (`=`, `>`, `<`, `≥`, `≤`, `≠` …), quality is a plain string, check names with `lookup.py --grep` `[API]` |
 | `Settings can only be changed by the owning player or the mod that made the setting` | a mod may only change its own settings | write only your settings; the data stage sees `settings.startup` only `[API][game]` |
 | `entity.active = false` or `entity.minable = false` does nothing / errors | both are read-only on `LuaEntity` in 2.1 | `entity.disabled_by_script = true`, `entity.minable_flag = false` `[API]` |
 | `evaluate_expression` throws or returns `nan`/`inf` | user text; suffix `"16k"` needs `{k = 1000}`; variables must be a table (an explicit `nil` fails silently in `pcall`) | call in `pcall`, reject non-finite results `[game]` |
 | `obj:method()` fails on some LuaObjects | Factorio's own examples call methods with a dot | call methods with a dot everywhere: `train.get_schedule()`, `schedule.go_to_station(1)` `[game]` |
-| Forgetting to look up `defines.*` before writing | 1.1/2.0 memory is older than the game | `lookup_api.py defines --brief`, `lookup_api.py --grep <part>` `[API]` |
+| Forgetting to look up `defines.*` before writing | 1.1/2.0 memory is older than the game | `lookup.py defines --brief`, `lookup.py --grep <part>` `[API]` |
 | A tick handler for `n = 600` runs on the very first tick | at tick 0 the game triggers all registered nth-tick handlers regardless of `n` | do not assume the first call is `n` ticks after registration; guard with a counter or `game.tick` `[API]` |
 | `event.force` used as the force of the dying entity | in `on_entity_died`, `force` is the force that did the killing | use `event.entity.force` for the victim `[API]` |
-| `LuaEntity doesn't contain key X` on an entity that is not the right type | a member documented on `LuaEntity` can be restricted to certain prototype subclasses (`subclasses` list in the lookup output) | check `subclasses` with `lookup_api.py LuaEntity --member X` before calling; LuaObjects are not plain tables with nil for unknown fields `[API]` |
+| `LuaEntity doesn't contain key X` on an entity that is not the right type | a member documented on `LuaEntity` can be restricted to certain prototype subclasses (`subclasses` list in the lookup output) | check `subclasses` with `lookup.py LuaEntity --member X` before calling; LuaObjects are not plain tables with nil for unknown fields `[API]` |
 | Positional arguments land in the wrong slot | the API JSON lists members and parameters alphabetically; the documented position is the `order` field (lookup output keeps the JSON order — read the `order` numbers) | e.g. `script.on_nth_tick(tick, handler)` (tick order 0), `script.register_metatable(name, metatable)`, `schedule.add_wait_condition(record_position, condition_index, type)` `[docs]` |
 | A teammate cannot join / desyncs after one player edited a mod file by hand | the game compares mod checksums at connect time; any byte counts | ship changes as a version bump to every player, never as a local edit `[wiki]` |
 
@@ -49,7 +49,7 @@ How to use this file:
 | Load error on a recipe product with `probability = 0.3` | 2.1 renamed the field | `independent_probability = 0.3`; add `ignored_by_productivity = 1` to a catalyst that must come back `[game][API]` |
 | `Unknown mod setting type` | `setting_type = "runtime"` does not exist | `"startup"`, `"runtime-global"` or `"runtime-per-user"`; settings prototypes cannot be changed in the data stage `[2.1.28][game]` |
 | Load error `Invalid array of prototypes: {}` | empty placeholder `data:extend({})` is rejected (2.1.20+) | only call `data:extend` with a non-empty list; leave an empty file as a comment `[2.1.28][game]` |
-| A misspelt property does nothing, game still exits 0 | engine logs only `Warning PrototypeLoader.cpp:…: Value ROOT.item.<name>.<prop> was not used.` | run `factorio_test.py check-data` (always passes `--check-unused-prototype-data`, treats that Warning as an error) and fix the name `[2.1.28][API]` |
+| A misspelt property does nothing, game still exits 0 | engine logs only `Warning PrototypeLoader.cpp:…: Value ROOT.item.<name>.<prop> was not used.` | run `test.py check-data` (always passes `--check-unused-prototype-data`, treats that Warning as an error) and fix the name `[2.1.28][API]` |
 | `ItemPrototype::fuel_category was removed` / `LuaItemPrototype doesn't contain key fuel_category` | 2.1 replaced the singular field with an array | prototype `fuel_categories = {"chemical"}`; `LuaItemPrototype.fuel_categories` is an array; `LuaBurner.fuel_categories` is a dictionary `name → true`; fuel level from `get_fuel_inventory()` + `stack.count / stack.prototype.stack_size` `[API][game]` |
 | Another mod's `data-updates.lua` never saw your prototype | all mods run `data.lua`, then all `data-updates.lua`, then all `data-final-fixes.lua` (rounds, not per-mod chains) | define new prototypes in `data.lua`; to patch another mod declare it as dependency so your updates run after it `[docs]` |
 | Load order flips when mods are added | order = dependency depth first, then alphabetical internal name | a real `dependencies` entry, never rely on name order `[docs]` |
@@ -161,19 +161,19 @@ How to use this file:
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| Mod is broken but Factorio exited 0 | unknown prototype properties are only Warnings; some load errors print on the console only | always let `factorio_test.py check-data` scan log + console (it fails on `was not used` unless `--allow-unused`) `[2.1.28]` |
+| Mod is broken but Factorio exited 0 | unknown prototype properties are only Warnings; some load errors print on the console only | always let `test.py check-data` scan log + console (it fails on `was not used` unless `--allow-unused`) `[2.1.28]` |
 | "All tests passed" although nothing ran | a run without a `[TEST] PASS`/`FAIL` line from `log()` is not a pass | `run-tests` fails when no `[TEST]` line was reported; assert behaviour, not "no error" `[docs]` |
 | Test state missing in the run phase | `--create` and `--benchmark` are two launches: `on_init` runs in the first, `on_load` in the second | keep state in `storage` (locals do not survive); the two launches exercise save → load `[docs]` |
 | Fix works until the save is reloaded | conditional handlers / tick loops are not restored | test fresh map **and** loaded map; re-register in `on_load` `[docs][game]` |
 | Test "result" taken from an old log or memory | stale evidence | report only from the output of this run `[docs]` |
-| Player's `mods/` or `saves/` changed by a test | test ran against the real installation | use the sandbox (`factorio_test.py` creates its own `write-data`, `mods/`, `mod-list.json`); verify the user's folders are untouched `[docs]` |
+| Player's `mods/` or `saves/` changed by a test | test ran against the real installation | use the sandbox (`test.py` creates its own `write-data`, `mods/`, `mod-list.json`); verify the user's folders are untouched `[docs]` |
 | Probe mod runs before the mod under test | alphabetical order | `"dependencies": ["<mod-name>"]` in the probe's `info.json` `[docs]` |
 | Probe cannot read the mod's internals | every mod has its own module namespace; `package.loaded` is per mod | recompute facts from `data.raw` / `prototypes.*` `[docs]` |
 | Log "Warning" count polluted | probe output written with `helpers.warn` | `log("[TEST-INFO] …")` with your own tag `[docs]` |
 | A green run proves nothing | no baseline | reproduce the failure first (A/B), then fix and re-run `[docs]` |
 | The shipped zip carries a bug the source no longer has | a fix landed after packing | gate the packaged bytes (extract the zip and test that) `[game; Jaer985]` |
-| "Works on my version" | gated on a different game version than the player runs | read the installed version (`scripts/fenv.py`), re-run after a game update `[docs]` |
-| Claim of "works" from static checks | `check_mod.py` is only a lint; `lookup_api.py` is only the contract | claim "verified" only after `check-data` + `run-tests` passed on this install (evidence levels in `testing.md`) `[docs]` |
+| "Works on my version" | gated on a different game version than the player runs | read the installed version (`scripts/env.py`), re-run after a game update `[docs]` |
+| Claim of "works" from static checks | `lint.py` is only a lint; `lookup.py` is only the contract | claim "verified" only after `check-data` + `run-tests` passed on this install (evidence levels in `testing.md`) `[docs]` |
 | A test that should take seconds fails | 60 ticks = 1 s of game time | raise `--ticks` (e.g. 600 = 10 s) `[docs]` |
 | A `pcall` swallows a real bug | blanket error catching | let errors surface; classify probe/harness failure vs mod failure; fix the probe first `[docs]` |
 | Headless "verified" GUI, icons, multiplayer | headless cannot check GUI, sprite files, desyncs, rendering | list them explicitly as "needs in-game check" `[docs]` |
@@ -196,7 +196,7 @@ How to use this file:
 | `os`, `io`, `coroutine`, `loadfile`, `dofile` unavailable; `debug` limited | removed for determinism | `debug.getinfo`, `debug.traceback` only; `serpent` global prints tables (not LuaObjects); `pairs` order is deterministic (insertion order; 1–1024 ascending) `[docs]` |
 | `table_size(t)` returns wrong size on a `LuaCustomTable` | special rule | use the `#` length operator on custom tables `[docs]` |
 | Dumping a prototype while debugging the data stage | `print()` is not in the log; tables print as addresses | `log(serpent.block(data.raw["item"]["sulfur"]))` — `log()` and the global `serpent` exist in the data stage too `[docs]` |
-| "No Factorio installed" claimed without proof | a remembered path was checked | run `python scripts/fenv.py`; an absence claim needs that command `[docs]` |
+| "No Factorio installed" claimed without proof | a remembered path was checked | run `python scripts/env.py`; an absence claim needs that command `[docs]` |
 
 ## Out of scope / dropped
 

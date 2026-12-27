@@ -1,10 +1,10 @@
 # Data stage — settings, prototypes, info.json
 
 Scope: Factorio 2.1.x base, verified against official API JSON 2.1.28 where marked.
-DLC content is not covered; use `lookup_api.py` and the official docs.
+DLC content is not covered; use `lookup.py` and the official docs.
 
 API names, properties and defaults were contract-checked against the 2.1.28 snapshot
-(`scripts/lookup_api.py --stage prototype`); lifecycle and `info.json` rules come from the official
+(`scripts/lookup.py --stage prototype`); lifecycle and `info.json` rules come from the official
 auxiliary pages. When this file and the JSON disagree, the JSON wins.
 
 ## When each file runs
@@ -130,7 +130,7 @@ data:extend({ item })
 ```
 
 - `data:extend(array_of_prototypes)` registers prototypes (`Data.extend` in the 2.1.28 schema). An
-  **empty** array `data:extend({})` is rejected in 2.1 (`check_mod.py` flags it).
+  **empty** array `data:extend({})` is rejected in 2.1 (`lint.py` flags it).
 - `data.raw["prototype-type"]["internal-name"]` is the table of every prototype loaded so far, so
   `data.raw.recipe["example-widget"]` and `data.raw.assembling_machine[...]` work for names without
   dashes. A type table may not exist yet: guard with `if data.raw.recipe["x"] then`. You cannot add a
@@ -140,8 +140,8 @@ data:extend({ item })
 - `table.deepcopy` deep-copies nested tables (graphics, minable, …). Copying from a base prototype
   also gives you a valid `icon`/`icon_size` pair and a consistent `graphics_set`.
 - Unknown or misspelt properties are ignored by the engine but logged as
-  `... was not used`; `factorio_test.py check-data` counts those warnings as errors.
-- Confirm a prototype reached `data.raw`: `factorio_test.py check-data MOD_DIR --expect item/example-widget --dump-to dump.json`.
+  `... was not used`; `test.py check-data` counts those warnings as errors.
+- Confirm a prototype reached `data.raw`: `test.py check-data MOD_DIR --expect item/example-widget --dump-to dump.json`.
 
 ## Prototypes you will write most
 
@@ -247,7 +247,7 @@ the loop.
   (set `max_level = "infinite"` for repeatable ones). `upgrade = true` marks upgrade techs.
 - Effect types are `Modifier` variants: `unlock-recipe` (`recipe = …`), `nothing`
   (`effect_description = …`), and the rest of the modifier list — find them with
-  `lookup_api.py --grep Modifier --stage prototype`.
+  `lookup.py --grep Modifier --stage prototype`.
 
 ### resource
 
@@ -333,9 +333,9 @@ its migrations.
 ## Look it up, don't guess
 
 ```
-python scripts/lookup_api.py RecipePrototype --stage prototype --members
-python scripts/lookup_api.py RecipePrototype --stage prototype --member results
-python scripts/lookup_api.py --grep Modifier --stage prototype
+python scripts/lookup.py RecipePrototype --stage prototype --members
+python scripts/lookup.py RecipePrototype --stage prototype --member results
+python scripts/lookup.py --grep Modifier --stage prototype
 ```
 
 ## Pitfalls

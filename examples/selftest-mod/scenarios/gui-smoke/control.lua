@@ -1,5 +1,5 @@
 -- Scenario run with:
---   python scripts/factorio_test.py test-scenario examples/selftest-mod gui-smoke --arg hello
+--   python scripts/test.py test-scenario examples/selftest-mod gui-smoke --arg hello
 --
 -- `--test-scenario` is the only headless mode that has a player: player 1 exists from the first
 -- tick on. GUI elements are built for real but nothing is drawn, so this proves the code runs and

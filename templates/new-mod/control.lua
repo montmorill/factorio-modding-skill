@@ -1,6 +1,6 @@
 -- Control stage: persistent runtime. `storage` survives save/load; plain locals do not.
 -- Tests report through log("[TEST] PASS <name>") / log("[TEST] FAIL <name>: <detail>");
--- scripts/factorio_test.py run-tests requires at least one [TEST] line to pass.
+-- scripts/test.py run-tests requires at least one [TEST] line to pass.
 
 local function check(name, ok, detail)
   if ok then

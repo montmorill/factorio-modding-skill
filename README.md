@@ -8,9 +8,9 @@ It takes the best verified material from nine community Factorio skills (see
 that was run against the real game:
 
 - **Evidence first** — exact API contracts come from the official machine-readable API JSON for the
-  installed version (`scripts/lookup_api.py`), never from memory.
+  installed version (`scripts/lookup.py`), never from memory.
 - **Verified in the real game** — a headless sandbox runs `--dump-data`, `--create` and
-  `--benchmark` on your Factorio install and scans the log (`scripts/factorio_test.py`).
+  `--benchmark` on your Factorio install and scans the log (`scripts/test.py`).
 - **Cross-platform, dependency-free** — Python 3.9+, standard library only, Windows-first
   (Steam, standalone, installer), also Linux/macOS.
 
@@ -40,11 +40,11 @@ Or point an agent at this folder directly. No build step, no dependencies.
 ## Quick start
 
 ```sh
-python scripts/fenv.py                                      # what was detected
-python scripts/check_mod.py examples/selftest-mod           # static lint
-python scripts/factorio_test.py check examples/selftest-mod # data stage + control stage in game
-python scripts/factorio_test.py test-scenario examples/selftest-mod gui-smoke --arg hello  # with a player
-python scripts/lookup_api.py LuaEntity --member destroy --brief
+python scripts/env.py                                      # what was detected
+python scripts/lint.py examples/selftest-mod           # static lint
+python scripts/test.py check examples/selftest-mod # data stage + control stage in game
+python scripts/test.py test-scenario examples/selftest-mod gui-smoke --arg hello  # with a player
+python scripts/lookup.py LuaEntity --member destroy --brief
 ```
 
 ## Layout
@@ -67,10 +67,10 @@ references/               topic files loaded on demand
   mechanics.md            ratios, formulas, hard limits
   editor-tooling.md       FMTK, Lua stubs (LuaLS/EmmyLua), the built-in --dap debugger, editor setups
 scripts/
-  fenv.py                 locate the game, detect the version, isolated sandbox
-  factorio_test.py        check-data / run-tests / test-scenario / scan-log / check
-  check_mod.py            static lint (info.json, JSON, locale parity, changelog, 2.1 Lua smells)
-  lookup_api.py           exact API lookup from official JSON, per version, cached
+  env.py                 locate the game, detect the version, isolated sandbox
+  test.py        check-data / run-tests / test-scenario / scan-log / check
+  lint.py            static lint (info.json, JSON, locale parity, changelog, 2.1 Lua smells)
+  lookup.py           exact API lookup from official JSON, per version, cached
 templates/
   CLAUDE.md               project rules template for a mod repository
   new-mod/                minimal mod skeleton (passes all checks)
@@ -81,13 +81,13 @@ examples/
 
 ## Verified during creation of this skill (Factorio 2.1.28, Steam, Windows)
 
-- `examples/selftest-mod` and `templates/new-mod` pass `check_mod.py`, `check-data`, `run-tests`
+- `examples/selftest-mod` and `templates/new-mod` pass `lint.py`, `check-data`, `run-tests`
   and (for the example) `test-scenario gui-smoke`.
 - The harness correctly reports: a data-stage error (`category` on a recipe), a misspelt prototype
   property (`stack_sise`), a failing `[TEST]` check, a Lua runtime error with file:line,
   `script.finish_test(false)`, and a scenario that never calls `script.finish_test` within
   `--test-ticks` (the game exits 0 there; the harness still fails it).
-- `lookup_api.py` reads the installed game's `doc-html/` JSON when the version matches (offline);
+- `lookup.py` reads the installed game's `doc-html/` JSON when the version matches (offline);
   was exercised on runtime classes, prototype properties, events, defines and grep.
 
 ## Not covered yet

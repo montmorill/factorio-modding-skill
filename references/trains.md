@@ -3,7 +3,7 @@
 Scope: Factorio 2.1.28, base game only (Space Age / elevated-rails are out of scope; elevated signals
 need `rail_layer = defines.rail_layer.elevated` in `create_entity` when that DLC module is present).
 Tags used below: **API** = member, argument order or payload checked against the official 2.1.28 JSON
-with `scripts/lookup_api.py`; **game** = observed in a real in-game/headless test on 2.1.19–2.1.20
+with `scripts/lookup.py`; **game** = observed in a real in-game/headless test on 2.1.19–2.1.20
 (source: Marcel1853 reference); **wiki** = Factorio wiki (not re-checked here); **(unverified)** = none of these.
 
 ## Object model — what exists in 2.1.28 (API)

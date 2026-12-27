@@ -2,7 +2,7 @@
 
 Scope: Factorio 2.1.x, base game — custom GUIs built from `control.lua` with `player.gui.*`,
 `LuaGuiElement`, `LuaStyle` and the `on_gui_*` events. Tags: **API** = name, key or payload checked
-against the official 2.1.28 API JSON (`scripts/lookup_api.py`); **game** = observed in a real game
+against the official 2.1.28 API JSON (`scripts/lookup.py`); **game** = observed in a real game
 (Marcel1853, tested on 2.1.27) or in this skill's probes; **docs** = official documentation text;
 **(unverified)** = none of these. Headless runs have no player, so `player.gui.*` code never
 executes in tests — a window always needs an in-game check (`testing.md`).

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Static checks on a mod folder: no game launch, no dependencies, standard library only.
 
-  python check_mod.py MOD_DIR
+  python lint.py MOD_DIR
 
 Checks:
   info.json       required fields, name/version formats, dependency syntax, self-dependency
@@ -264,7 +264,7 @@ def main(argv=None):
     if rep.errors:
         print("FAIL static checks: %s (%d error(s), %d warning(s))" % (name, rep.errors, rep.warnings))
         return 1
-    print("PASS static checks: %s (%d warning(s)); next: factorio_test.py check <mod_dir>" % (name, rep.warnings))
+    print("PASS static checks: %s (%d warning(s)); next: test.py check <mod_dir>" % (name, rep.warnings))
     return 0
 
 

@@ -9,9 +9,9 @@ Publish only when the user explicitly asks for it — this skill's scripts never
 
 | # | Step | Command / evidence |
 |---|---|---|
-| 1 | Static lint | `python scripts/check_mod.py MOD_DIR` — info.json, JSON, locale parity, changelog grammar, 2.1 Lua smells |
-| 2 | Data stage in the game | `python scripts/factorio_test.py check-data MOD_DIR [--expect TYPE/NAME]` — `--dump-data`, log scanned |
-| 3 | Control stage in the game | `python scripts/factorio_test.py run-tests MOD_DIR --ticks N` — `[TEST] PASS/FAIL` lines |
+| 1 | Static lint | `python scripts/lint.py MOD_DIR` — info.json, JSON, locale parity, changelog grammar, 2.1 Lua smells |
+| 2 | Data stage in the game | `python scripts/test.py check-data MOD_DIR [--expect TYPE/NAME]` — `--dump-data`, log scanned |
+| 3 | Control stage in the game | `python scripts/test.py run-tests MOD_DIR --ticks N` — `[TEST] PASS/FAIL` lines |
 | 4 | Manual in-game smoke test | a written list with numeric PASS criteria (below) |
 | 5 | Package | zip named `<name>_<version>.zip`, built from a clean copy |
 | 6 | Gate the **packaged bytes** | unpack the zip into a scratch mods dir and run steps 1–3 against the unpacked copy |
@@ -66,7 +66,7 @@ The in-game changelog viewer parses this file strictly and silently drops what i
 |---|---|
 | Separator | exactly 99 dashes on their own line; starts each version section |
 | Next line | must **not** be empty and must start with `Version: ` (exactly, one space after the colon) |
-| `Date: ` | optional, at most one per section; any format (this skill's `check_mod.py` wants `YYYY-MM-DD`) |
+| `Date: ` | optional, at most one per section; any format (this skill's `lint.py` wants `YYYY-MM-DD`) |
 | Version | `number.number.number`, each 0–65535, not `0.0.0`; no section twice |
 | Category | exactly two leading spaces, ends with `:`; needed before any entry |
 | Entry | exactly four leading spaces, `- `, then text |
@@ -263,16 +263,16 @@ The portal's `license` object (in `GET /api/mods/<name>/full`) has `id`, `name`,
   warn the contributor.
 - PR-check workflows: trigger on `pull_request`, never `pull_request_target`; `permissions:
   contents: read`; no secrets; `persist-credentials: false`. PR checks need no Factorio
-  (`check_mod.py` covers syntax of JSON, locale parity, changelog grammar and Lua smells).
+  (`lint.py` covers syntax of JSON, locale parity, changelog grammar and Lua smells).
 - GitHub Actions reference / README links, `.gitignore` (`dist/`, `docs/`, `CLAUDE.md`, `.env`,
   skill copies), and private commit e-mail (`…@users.noreply.github.com`) before making the repo
   public.
 
 ## Pre-publish checklist
 
-- [ ] `python scripts/check_mod.py MOD_DIR` → exit 0, no errors
-- [ ] `python scripts/factorio_test.py check-data MOD_DIR --expect TYPE/NAME` → PASS on the installed 2.1.x
-- [ ] `python scripts/factorio_test.py run-tests MOD_DIR --ticks N` → PASS, ≥ 1 `[TEST]` result
+- [ ] `python scripts/lint.py MOD_DIR` → exit 0, no errors
+- [ ] `python scripts/test.py check-data MOD_DIR --expect TYPE/NAME` → PASS on the installed 2.1.x
+- [ ] `python scripts/test.py run-tests MOD_DIR --ticks N` → PASS, ≥ 1 `[TEST]` result
 - [ ] Manual in-game smoke list written and executed (numeric PASS criteria, ordered by risk)
 - [ ] Zip named `<name>_<version>.zip`, one `<name>_<version>/` root folder, `unzip -l` clean
 - [ ] Zip re-tested after unpacking (step 6 of the gate), not just the working tree

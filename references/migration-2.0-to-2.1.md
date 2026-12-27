@@ -23,7 +23,7 @@ runtime API and the data stage, and how to verify a migration with this skill's 
 | Change | what a 2.0 mod does / has |
 | 2.0 / 2.1 | behaviour or name in each version |
 | Still works on 2.0? | `yes` = the 2.1 name or replacement also exists in 2.0.77, so one source can use it for both; `no` = version branch or two releases; `—` = not applicable |
-| Checked how | `api28` = member present/absent in the 2.1.28 API JSON (`scripts/lookup_api.py … --no-fetch`, contract only); `clog 2.1.x` = line in the installed 2.1.28 `data/changelog.txt`; `local` = checked against the installed 2.1.28 game/data; `src21` = 2.1.21/2.1.23-era source, **not re-checked on 2.1.28** |
+| Checked how | `api28` = member present/absent in the 2.1.28 API JSON (`scripts/lookup.py … --no-fetch`, contract only); `clog 2.1.x` = line in the installed 2.1.28 `data/changelog.txt`; `local` = checked against the installed 2.1.28 game/data; `src21` = 2.1.21/2.1.23-era source, **not re-checked on 2.1.28** |
 
 Writing to a removed attribute is a hard error ("LuaEntity::active is read only.", "LuaEntity
 doesn't contain key fluidbox."). Code can load cleanly and crash on the first line that reaches
@@ -146,18 +146,18 @@ mods in `dependencies` unless they are optional (`? quality`, `? space-age`).
 
 1. **Grep before running anything.** Search the mod for every removed name in the tables above
    (`\.active\s*=|\.minable\s*=|fluidbox|remove_fluid|furnace_source|assembling_machine_|\.neighbours|pump_rail_target|get_quick_bar_slot|get_widget_position|is_parameter|category\s*=|fuel_category|probability|mining_progress|display_panel_text|…`).
-   Treat every hit as a candidate, then confirm with `scripts/lookup_api.py <Symbol> --member <name> --brief`
+   Treat every hit as a candidate, then confirm with `scripts/lookup.py <Symbol> --member <name> --brief`
    against the installed version's JSON.
-2. **`python scripts/check_mod.py MOD_DIR`** — static lint; its 2.1 Lua smells include
+2. **`python scripts/lint.py MOD_DIR`** — static lint; its 2.1 Lua smells include
    `setting_type = "runtime"` (invalid: only `"startup"`, `"runtime-global"`, `"runtime-per-user"`),
    `category = "…"`, `global.*`, `entity.active =` / `entity.minable =`, `math.randomseed`,
    `os.`/`io.` calls.
-3. **`python scripts/factorio_test.py check-data MOD_DIR --expect TYPE/NAME --dump-to dump.json`**
+3. **`python scripts/test.py check-data MOD_DIR --expect TYPE/NAME --dump-to dump.json`**
    — loads the data stage in the installed 2.1.x game. This is where removed prototype fields fail
    (`category`, `probability`, `fuel_category`, `FluidBox` temperature fields, connector layers…).
    Search the dump for your prototypes: `data.raw["recipe"]["my-recipe"].categories`, not `category`.
    The dump is post-load, so a field the loader silently normalised will look like 2.1 shape.
-4. **`python scripts/factorio_test.py run-tests MOD_DIR --ticks N`** — runs `control.lua` headless and
+4. **`python scripts/test.py run-tests MOD_DIR --ticks N`** — runs `control.lua` headless and
    reads `[TEST] PASS/FAIL` lines. Add `[TEST]` checks that touch each migrated code path (the
    fluid calls, the quick-bar API, the control-behaviour reads); a clean load proves nothing about
    code that only runs on an event. `--ticks` must be enough to reach the tick handler.
@@ -168,7 +168,7 @@ mods in `dependencies` unless they are optional (`? quality`, `? space-age`).
 6. **If you have the 2.0.x changelog** (the `data/changelog.txt` of the 2.0.77 install, or
    `https://raw.githubusercontent.com/wube/factorio-data/master/changelog.txt`), diff its **Modding**
    and **Scripting** sections against the installed 2.1.x one and read every entry you hit. The
-   official JSON diff (`lookup_api.py` for the same symbol in both versions with `--version`) shows
+   official JSON diff (`lookup.py` for the same symbol in both versions with `--version`) shows
    added/removed members — see `references/api-lookup.md`.
 7. **Label the result** with the evidence level from `references/testing.md`: passed on the
    installed version (name it), contract-checked only, or documented only.
