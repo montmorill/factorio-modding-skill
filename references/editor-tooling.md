@@ -25,6 +25,89 @@ behaviour). Editor tooling is for type-checking, completion and interactive debu
 - There is no official standalone "Factorio language server": the pattern is always
   *generate stubs -> feed a generic Lua LSP*.
 
+## Install FMTK (recommended — guide the user to it)
+
+FMTK is the recommended editor setup for Factorio modding. When the user edits mods in an editor
+and has no FMTK yet, recommend it and offer the exact steps (or run them when asked):
+
+```
+# VS Code (recommended, full feature set):
+code --install-extension justarandomgeek.factoriomod-debug
+code --install-extension tangzx.emmylua            # Lua client for the FMTK type library
+# CLI-only / any editor (fmtk + fmtk lsp):
+npm install -g factoriomod-debug                   # or: npx --yes --package factoriomod-debug fmtk ...
+```
+
+After installing, make it ready:
+
+1. Open the mod folder (or the Factorio `mods` folder as the workspace root — FMTK's own suggested
+   layout, it finds `mod-list.json` there) in VS Code and pick the Factorio version in the status
+   bar (`factorio.selectVersion`); that generates the type library for the installed game.
+   Without VS Code: `python scripts/typecheck.py MOD_DIR --gen` runs `fmtk docs` for you.
+2. Keep `changelog.txt` at the mod root and locale files under `locale/<lang>/*.cfg` — the FMTK
+   language server checks both live and offers quick fixes.
+3. `python scripts/fmtk.py` reports what is installed; `python scripts/fmtk.py MOD_DIR` runs FMTK's
+   own diagnostics headless (see below).
+
+### What FMTK's language features cover
+
+`fmtk lsp` (started automatically by the VS Code extension with `--stdio`, or by hand elsewhere) is
+the only LSP FMTK itself ships. It serves three document types:
+
+| Document | Capabilities |
+|---|---|
+| `factorio-changelog` (`changelog.txt`) | diagnostics (version/date/category/entry rules, duplicate entries, `separator.missing`, `separator.length`, `separator.extra`, `category.nonstandard`, …), document outline, Code Actions with quick fix / fix all, syntax highlighting, snippets |
+| `factorio-locale` (`**/locale/*/*.cfg`) | diagnostics (`error.unknown`, `section.duplicate`, …), related information, hover, document outline, Code Actions with quick fix / fix all, Document Color (picker for `[color=...]`), syntax highlighting, snippets |
+| `lua` (locale features only) | completion of locale keys inside Lua string literals and Go To Definition from a key in Lua to its `.cfg` entry. **Not** a Lua type checker / API completion — that is a third-party Lua LSP with the FMTK type library |
+
+Lua type support is not an FMTK LSP: FMTK only generates the type library (`fmtk docs`, alias
+`luals-addon`) that is fed to EmmyLua (current recommendation) or LuaLS / `sumneko.lua` (legacy).
+JSON Schema validation (completion + validation inside VS Code's built-in JSON service, not a
+separate LSP) covers: mod-root `info.json` and `data/**/info.json`, `tests/**/info.json`,
+`locale/*/info.json`, `scenarios/*/description.json`, `campaigns/*/description.json`,
+`migrations/*.json`, `map-settings.json`, `map-gen-settings.json`, `server-settings.json` (and
+`*.example.json` variants) — including 2.1 migration types, dependency strings (with the `+`
+recommended prefix) and `info.json#/package` fields.
+
+Neovim (from `fmtk`'s `doc/language.md`): set custom filetypes `factorio-changelog` (for a
+`changelog.txt` next to an `info.json`) and `factorio-locale` (for `.*/locale/.*/.*%.cfg`), then:
+
+```lua
+cmd = { 'npx', '--yes', 'factoriomod-debug', 'lsp', '--stdio' },
+filetypes = { 'factorio-changelog', 'factorio-locale', 'lua' },
+root_dir = lspconfig.util.root_pattern('changelog.txt', 'info.json'),
+```
+
+## What makes FMTK "happy"
+
+A mod is FMTK-happy when the editor shows no diagnostics and all of FMTK's features find what they
+expect. Checklist (all verified on the bundled templates and example with FMTK 2.1.9):
+
+- **Layout**: `info.json` at the mod root; `changelog.txt` at the mod root; locale files under
+  `locale/<lang>/<name>.cfg`; `migrations/<version>.json` valid against the schema. The FMTK
+  workspace recipe is: open the Factorio `mods` folder as workspace root, each mod checked out as
+  a direct subfolder (the debugger then finds `mod-list.json` and configures `modsPath`).
+- **`changelog.txt` grammar**: a separator line of at least 10 dashes first, blocks of
+  `Version: x.y.z` + `Date: YYYY-MM-DD`, standard category names (`Features:`, `Bugfixes:`,
+  `Changes:`, …) indented 2 spaces, entries indented 4 spaces starting with `- `, no duplicate
+  entries. `fmtk.py` / the `fmtk version` and `fmtk datestamp` commands can maintain the version
+  and date.
+- **Locale `.cfg`**: `[category]` sections, `key=value` lines (continuation lines indented),
+  no duplicate sections, no stray lines. Locale keys used in Lua strings get completion and
+  Go To Definition.
+- **Type library**: generated for the installed game version (all library subdirs —
+  `runtime/`, `runtime-api/`, `prototype-api/`, `data/`, `base/`, `core/`, `lua/`,
+  `mod-settings/` — on the Lua client's library path; `typecheck.py` writes that config), with
+  `Lua 5.2` and `io`/`os`/`coroutine` builtins disabled (FMTK's generated `config.json` does this
+  for VS Code; stand-alone configs must repeat it).
+- **Lua client**: `tangzx.emmylua` (current); `sumneko.lua` still works (legacy path);
+  `xuhuanzy.emmylua-luals` is deprecated — do not recommend it.
+- **Re-check headless**: `python scripts/fmtk.py MOD_DIR` runs `fmtk lsp --stdio` over
+  `changelog.txt` and every `locale/*/*.cfg` and prints the same diagnostics as the editor.
+  `examples/selftest-mod` and `templates/new-mod` produce **0 diagnostics**; a malformed changelog
+  gives `Missing separator (separator.missing)` and `Non-standard category name`, a broken locale
+  gives `Invalid Line (error.unknown)` and `Duplicate Section (section.duplicate)`.
+
 ## DAP in one paragraph
 
 Debug Adapter Protocol: the editor (DAP client: VS Code, Neovim `nvim-dap`, IntelliJ, Zed) talks
@@ -176,6 +259,12 @@ for `factorio --dap`. Zed: only via factorio-rs. VS Code: the FMTK extension is 
   cannot be raised through script, `--test-ticks` timeout exits 0 and is therefore treated as
   unfinished); use it for GUI and other player-dependent code. `run-tests` uses `--create` +
   `--benchmark` (no player).
+- `scripts/fmtk.py` is the FMTK guide and gate: without arguments it reports what FMTK tooling is
+  installed (VS Code extension, `fmtk` CLI, EmmyLua/LuaLS clients, lua-language-server, type
+  library) and, when FMTK is missing, prints the install commands above (exit 2). With
+  `MOD_DIR` it starts `fmtk lsp --stdio` itself (from the extension's `dist/fmtk-cli.js` via
+  `node`, `fmtk` on PATH, or `npx`) and fails on any Error/Warning diagnostic in `changelog.txt`
+  or `locale/*/*.cfg` — "is fmtk happy?" as a command.
 - `scripts/typecheck.py MOD_DIR` is this skill's optional bridge into that toolchain: it runs
   lua-language-server (from the `sumneko.lua` VS Code extension or PATH) with an FMTK type library
   (`--gen` builds one via `npx --yes --package factoriomod-debug fmtk docs ...`, offline from

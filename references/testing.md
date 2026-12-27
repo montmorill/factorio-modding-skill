@@ -127,6 +127,10 @@ It is optional and never blocks the default loop: exit code 0 = clean, 1 = probl
   `need-check-nil` on `game.get_player(...)` — fixed with an `if not player then return end` guard.
 - A real false positive can be silenced in code with `---@diagnostic disable-next-line: <code>`
   (the code is in parentheses at the end of the message, e.g. `(undefined-field)`).
+- FMTK's own language server checks `changelog.txt` and `locale/*/*.cfg` (grammar, duplicate
+  sections, invalid lines): `python scripts/fmtk.py MOD_DIR` runs it headless (`fmtk lsp --stdio`),
+  `python scripts/fmtk.py` without arguments reports whether FMTK is installed and how to install
+  it; exit 2 = FMTK missing, never a failure. See `editor-tooling.md`.
 
 ## Reading failures
 

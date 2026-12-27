@@ -89,8 +89,11 @@ Date: 2026-12-27
     - Adds the crystal furnace.
   Bugfixes:
     - Fixed the furnace accepting a second fluid.
----------------------------------------------------------------------------------------------------
 ```
+
+No trailing separator after the last section: a separator always starts a new version section, so
+one at the end of the file is an empty section (FMTK's changelog LSP flags it as
+`separator.extra` "Unexpected separator").
 
 - Classic breakage: a **doubled separator** when prepending a version — the first separator is
   followed by another separator instead of `Version:`, so the whole block disappears from the viewer.

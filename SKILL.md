@@ -47,6 +47,7 @@ Everything runs on Python 3.9+ (standard library only, no pip install). `scripts
 | `python scripts/lookup.py defines --member inventory` | enumerate `defines.*` values |
 | `python scripts/lint.py MOD_DIR` | static lint: info.json, JSON, locale parity, changelog, known 2.1 Lua smells |
 | `python scripts/typecheck.py MOD_DIR [--gen]` | optional static type check (lua-language-server + FMTK type library): catches misspelt fields, unknown event fields and nonexistent `defines.*` without launching the game; exits 2 when the tooling is missing, never blocks the default loop |
+| `python scripts/fmtk.py [MOD_DIR]` | FMTK status + install guide (exit 2 when FMTK is missing); with MOD_DIR runs FMTK's own LSP diagnostics over `changelog.txt` and `locale/*.cfg` — the "is fmtk happy?" check |
 | `python scripts/test.py check-data MOD_DIR [--expect TYPE/NAME] [--dump-to FILE]` | data stage: `--dump-data` with the mod loaded |
 | `python scripts/test.py run-tests MOD_DIR [--ticks N]` | control stage: `--create` + `--benchmark`, reads `[TEST]` lines |
 | `python scripts/test.py test-scenario MOD_DIR SCENARIO [--ticks N] [--arg S]` | headless **with a player**: runs `<mod>/scenarios/<SCENARIO>/control.lua`; scenario ends with `script.finish_test(passed)`; use for GUI / player code |
@@ -57,6 +58,14 @@ Environment: `FACTORIO_ROOT` / `FACTORIO_DATA` override detection; `HTTPS_PROXY`
 `http://127.0.0.1:7897`) is needed for the first API JSON download behind a proxy. Downloaded
 snapshots are cached in `%LOCALAPPDATA%\factorio-modding-skill\api\<version>\` (Windows) or
 `~/.cache/factorio-modding-skill/api/<version>/`.
+
+**Editor tooling (optional, but recommend it):** when the user edits mods in an editor and has no
+FMTK yet, recommend installing **FMTK** — `justarandomgeek.factoriomod-debug` plus `tangzx.emmylua`
+(`code --install-extension justarandomgeek.factoriomod-debug`, `code --install-extension tangzx.emmylua`,
+or `npm i -g factoriomod-debug` for CLI-only) and point them to `references/editor-tooling.md` for
+setup. If FMTK is already installed, keep it happy: `python scripts/fmtk.py MOD_DIR` must report no
+changelog/locale diagnostics, and `python scripts/typecheck.py MOD_DIR` uses the FMTK type library.
+Both exit 2 when the tooling is absent — that is a skip, not a failure.
 
 ## The loop
 

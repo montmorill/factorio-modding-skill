@@ -46,6 +46,8 @@ python scripts/test.py check examples/selftest-mod # data stage + control stage 
 python scripts/test.py test-scenario examples/selftest-mod gui-smoke --arg hello  # with a player
 python scripts/lookup.py LuaEntity --member destroy --brief
 python scripts/typecheck.py examples/selftest-mod          # optional: needs lua-language-server + FMTK library
+python scripts/fmtk.py                                    # is FMTK installed? (install guide if not)
+python scripts/fmtk.py examples/selftest-mod              # optional: FMTK LSP changelog/locale diagnostics
 ```
 
 ## Layout
@@ -69,6 +71,7 @@ references/               topic files loaded on demand
   editor-tooling.md       FMTK, Lua stubs (LuaLS/EmmyLua), the built-in --dap debugger, editor setups
 scripts/
   env.py                  locate the game, detect the version, isolated sandbox
+  fmtk.py                 FMTK status + install guide; FMTK LSP changelog/locale diagnostics
   lint.py                 static lint (info.json, JSON, locale parity, changelog, 2.1 Lua smells)
   lookup.py               exact API lookup from official JSON, per version, cached
   test.py                 check-data / run-tests / test-scenario / scan-log / check
@@ -95,6 +98,10 @@ examples/
   an FMTK type library, `--gen` builds one with `npx`) passes on the example and the template,
   reports `event.created_entity`, `defines.inventory.no_such_slot` and `defines.comparator` as
   warnings, and exits 2 when the tooling is missing.
+- `fmtk.py` (optional; FMTK 2.1.9) reports the installed FMTK components, gives the install guide
+  when missing (exit 2), and runs `fmtk lsp --stdio`: zero diagnostics on the example and template;
+  a malformed changelog/locale yields `separator.missing`, `category.nonstandard`,
+  `error.unknown`, `section.duplicate`.
 
 ## Not covered yet
 
