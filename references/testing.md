@@ -20,7 +20,8 @@ elsewhere `python3`. All three are standard-library-only and accept `--help`.
 | `python scripts/test.py check-data MOD_DIR` | `factorio --dump-data --check-unused-prototype-data` | data-stage errors, unknown prototype properties, mod not loading |
 | `python scripts/test.py run-tests MOD_DIR [--ticks N]` | `--create` a map, then `--benchmark --benchmark-ticks N` | control-stage Lua errors, failed `[TEST]` checks, no test results |
 | `python scripts/test.py test-scenario MOD_DIR SCENARIO [--ticks N] [--arg S]` | `factorio --test-scenario <mod>/<name> --test-ticks N` — headless **with a player** | `player.gui.*` code, player-related handlers; verdict via `script.finish_test(passed)` |
-| `python scripts/test.py check MOD_DIR` | check-data + run-tests | everything except static-only checks |
+| `python scripts/test.py test-scenario MOD_DIR --save FILE [--ticks N]` | `factorio --test-save <copy of the save> --test-ticks N` | the same, on a save made with the mod loaded (load/on_load/migration path) |
+| `python scripts/test.py check MOD_DIR [--ticks N] [--scenario-ticks N]` | check-data + run-tests + every `scenarios/<name>/control.lua` found | everything except static-only checks |
 
 Typical loop after every change:
 
@@ -122,6 +123,7 @@ them — `global.*`, `os./io.` calls, `entity.active =` and `entity.minable =` (
 | lua-language-server + FMTK types | `python scripts/typecheck.py MOD_DIR [--gen]` | typed API misuse: misspelt fields, wrong event fields, nonexistent `defines.*`, nil-safety, undefined globals, duplicate table keys |
 | selene + Factorio standard library | `python scripts/lualint.py MOD_DIR [--config FILE]` | general Lua lint: undefined/unused variables, duplicate keys, same-condition if/elseif, empty loops, multiple statements per line, parse errors; rules configurable |
 | FMTK changelog/locale LSP | `python scripts/fmtk.py MOD_DIR` | changelog and locale grammar diagnostics (see `editor-tooling.md`) |
+| official API JSON | `python scripts/doccheck.py` | not about a mod: every `Lua*` name and `defines.*` reference in `SKILL.md`, `README.md` and `references/*.md` must exist in the installed version's API JSON (doc drift / typos); exit 2 without API JSON |
 
 ### `typecheck.py` (lua-language-server + FMTK type library)
 
@@ -142,6 +144,11 @@ same finding while indexing). `--checklevel Hint` also shows unused-local/unused
   `defines.inventory.no_such_slot` and `defines.comparator` produced exactly those three
   `[Warning] Undefined field ...` lines. The scenario `gui-smoke` also tripped a real
   `need-check-nil` on `game.get_player(...)` — fixed with an `if not player then return end` guard.
+- The library version marker: `--gen` writes `.factorio-version` next to the generated library; a
+  library generated for another game version produces a `warning: ... generated for Factorio X`
+  line, and `--gen` rebuilds it automatically on a mismatch. FMTK's own `config.json` settings
+  (diagnostics globals such as `__DebugAdapter`/`__Profiler`, disabled diagnostics, `runtime.path`)
+  are merged into the temporary `.luarc.json`.
 - A real false positive can be silenced in code with `---@diagnostic disable-next-line: <code>`
   (the code is in parentheses at the end of the message, e.g. `(undefined-field)`).
 - FMTK's own language server checks `changelog.txt` and `locale/*/*.cfg` (grammar, duplicate
@@ -233,8 +240,13 @@ and the scenario ends with `script.finish_test(passed)` (game exits 0 on pass, 1
   0. The harness therefore requires the log line `Test passed` and reports "did not call
   script.finish_test(passed) within N ticks" otherwise.
 - `--arg STRING` is readable in the scenario as `script.test_arg` (`--test-arg` in the game flags).
-- Do not ship `scenarios/` in the release zip (see `publishing.md`); `--test-save FILE` is the same
-  mode on a save and is not wrapped by the harness yet.
+- `--save FILE` runs `factorio --test-save FILE` instead of a scenario: the save is copied into
+  the sandbox and loaded; the mod's own script calls `script.finish_test(passed)` (it runs from
+  `on_load`/tick handlers; `script.test_arg` works too). Verified on 2.1.28: a save created with
+  `--create` gave `Test passed at tick 1`, exit code 0. Use it for load/on_load/migration paths.
+- `python scripts/test.py check MOD_DIR` runs check-data, run-tests and then **every scenario**
+  under `scenarios/` automatically (prints `--- scenario '<name>' ---` before each).
+- Do not ship `scenarios/` in the release zip (see `publishing.md`).
 
 ## What headless runs cannot check
 

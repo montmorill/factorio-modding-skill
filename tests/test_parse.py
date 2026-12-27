@@ -26,17 +26,43 @@ class TypecheckParse(unittest.TestCase):
         self.assertIn("problems found", summary.lower())
 
     def test_write_luarc(self):
-        lib = tempfile.mkdtemp(prefix="fms-lib-")
+        import json
+        import shutil
+        root = tempfile.mkdtemp(prefix="fms-lib-")
         try:
+            lib = os.path.join(root, "library")
             for d in ("runtime", "runtime-api", "data"):
                 os.makedirs(os.path.join(lib, d))
-            cfg = os.path.join(lib, "luarc.json")
+            with open(os.path.join(root, "config.json"), "w", encoding="utf-8") as f:
+                json.dump({"settings": {
+                    "Lua.runtime.version": "Lua 5.2",
+                    "Lua.runtime.path": ["?.lua"],
+                    "Lua.runtime.builtin": {"io": "disable", "os": "disable", "coroutine": "disable"},
+                    "Lua.diagnostics.globals": ["__DebugAdapter", "__Profiler"],
+                    "Lua.workspace.library": ["ignored"],
+                }}, f)
+            cfg = os.path.join(root, "luarc.json")
             dirs = typecheck_mod.write_luarc(cfg, lib)
             self.assertEqual(len(dirs), 3)
-            self.assertTrue(os.path.isfile(cfg))
+            with open(cfg, encoding="utf-8") as f:
+                out = json.load(f)
+            self.assertEqual(out["Lua.diagnostics.globals"], ["__DebugAdapter", "__Profiler"])
+            self.assertEqual(out["Lua.runtime.path"], ["?.lua"])
+            self.assertEqual(out["Lua.workspace.library"], dirs)  # FMTK's library list is not reused
         finally:
-            import shutil
-            shutil.rmtree(lib, ignore_errors=True)
+            shutil.rmtree(root, ignore_errors=True)
+
+    def test_library_version_marker(self):
+        import shutil
+        root = tempfile.mkdtemp(prefix="fms-marker-")
+        try:
+            lib = os.path.join(root, "library")
+            os.makedirs(lib)
+            self.assertIsNone(typecheck_mod.read_library_version(lib))
+            typecheck_mod.write_library_version(lib, "2.1.28")
+            self.assertEqual(typecheck_mod.read_library_version(lib), "2.1.28")
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
 
 
 class LualintParse(unittest.TestCase):

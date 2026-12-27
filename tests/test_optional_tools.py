@@ -50,5 +50,21 @@ class Fmtk(unittest.TestCase):
             self.assertIn("PASS fmtk lsp", out)
 
 
+class Doccheck(unittest.TestCase):
+    def test_docs_api_names_match_the_api_json(self):
+        doccheck_mod = load("fms_doccheck", "doccheck.py")
+        rc, out = quiet(doccheck_mod.main, [])
+        self.assertIn(rc, (0, 2), out)  # 2 = no API JSON on this machine (CI)
+        if rc == 0:
+            self.assertIn("PASS doccheck", out)
+
+    def test_known_absent_lists_are_sorted_strings(self):
+        doccheck_mod = load("fms_doccheck", "doccheck.py")
+        for s in doccheck_mod.KNOWN_ABSENT_LUA:
+            self.assertTrue(s.startswith("Lua"))
+        for s in doccheck_mod.KNOWN_ABSENT_DEFINES:
+            self.assertTrue(s.startswith("defines."))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -58,6 +58,7 @@ python scripts/typecheck.py examples/selftest-mod          # optional: needs lua
 python scripts/lualint.py examples/selftest-mod            # optional: selene + Factorio std (auto-downloads selene)
 python scripts/fmtk.py                                    # is FMTK installed? (install guide if not)
 python scripts/fmtk.py examples/selftest-mod              # optional: FMTK LSP changelog/locale diagnostics
+python scripts/doccheck.py                                 # optional: API names in the docs exist in the 2.1.28 JSON
 ```
 
 ## Layout
@@ -80,12 +81,13 @@ references/               topic files loaded on demand
   mechanics.md            ratios, formulas, hard limits
   editor-tooling.md       FMTK, Lua stubs (LuaLS/EmmyLua), the built-in --dap debugger, editor setups
 scripts/
+  doccheck.py             check API names in SKILL.md/README/references against the official API JSON
   env.py                  locate the game, detect the version, isolated sandbox
   fmtk.py                 FMTK status + install guide; FMTK LSP changelog/locale diagnostics
   lint.py                 static lint (info.json, JSON, locale parity, FMTK-aligned changelog, 2.1 Lua smells)
   lookup.py               exact API lookup from official JSON, per version, cached
   lualint.py              optional general Lua lint: selene + Factorio standard library (templates/selene/)
-  test.py                 check-data / run-tests / test-scenario / scan-log / check
+  test.py                 check-data / run-tests / test-scenario (+ --save) / scan-log / check (+ all scenarios)
   typecheck.py            optional static type check (lua-language-server + FMTK type library)
 templates/
   CLAUDE.md               project rules template for a mod repository
@@ -104,6 +106,13 @@ examples/
   property (`stack_sise`), a failing `[TEST]` check, a Lua runtime error with file:line,
   `script.finish_test(false)`, and a scenario that never calls `script.finish_test` within
   `--test-ticks` (the game exits 0 there; the harness still fails it).
+- `test.py check` now also runs every `scenarios/*/control.lua`; `test-scenario --save FILE`
+  wraps `--test-save` (verified on 2.1.28: `Test passed at tick 1`, exit 0).
+- `doccheck.py` checks 16 docs (253 `Lua*` mentions, 73 `defines.*` references) against the
+  2.1.28 API JSON; it found one real doc error (`LuaLabelStyle` does not exist — fixed) and
+  catches typos such as `LuaEntty` / `defines.inventory.chset`.
+- `typecheck.py --gen` writes a `.factorio-version` marker and warns on a version mismatch;
+  FMTK's `config.json` settings are merged into the temporary `.luarc.json`.
 - `lookup.py` reads the installed game's `doc-html/` JSON when the version matches (offline);
   was exercised on runtime classes, prototype properties, events, defines and grep.
 - `lualint.py` (optional; selene 0.33 + `templates/selene/factorio.yml`) passes the example and the

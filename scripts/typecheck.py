@@ -2,7 +2,8 @@
 """Optional static type check of a mod's Lua files against FMTK-generated Factorio type definitions.
 
   python typecheck.py MOD_DIR [--version V] [--lib DIR] [--lls PATH] [--checklevel Warning|Information|Hint]
-  python typecheck.py MOD_DIR --gen          generate the FMTK type library first (needs Node >= 22.7 + npm)
+  python typecheck.py MOD_DIR --gen          generate the FMTK type library first, or rebuild it when missing or
+                                             generated for another game version (needs Node >= 22.7 + npm)
 
 This is the optional, heavier sibling of lint.py: lint.py catches known 2.1 smells with regexes and
 needs nothing; typecheck.py runs lua-language-server (from the VS Code extension sumneko.lua or on
@@ -116,7 +117,26 @@ def generate_library(out_parent, version, timeout=600):
     lib = os.path.join(out_parent, "factorio", "library")
     if r.returncode != 0 or not os.path.isdir(lib):
         raise RuntimeError("fmtk docs failed (exit %s):\n%s" % (r.returncode, (r.stdout + r.stderr)[-1500:]))
+    if version:
+        write_library_version(lib, version)
     return lib
+
+
+MARKER_NAME = ".factorio-version"
+
+
+def read_library_version(lib):
+    """Game version the library was generated for (written by --gen), or None if unknown."""
+    try:
+        with open(os.path.join(os.path.dirname(lib), MARKER_NAME), encoding="utf-8") as f:
+            return f.read().strip() or None
+    except OSError:
+        return None
+
+
+def write_library_version(lib, version):
+    with open(os.path.join(os.path.dirname(lib), MARKER_NAME), "w", encoding="utf-8") as f:
+        f.write(version + "\n")
 
 
 def write_luarc(path, lib):
@@ -127,6 +147,24 @@ def write_luarc(path, lib):
         "Lua.runtime.version": "Lua 5.2",
         "Lua.runtime.builtin": {"io": "disable", "os": "disable", "coroutine": "disable"},
     }
+    # FMTK's generator writes its own config.json next to the library (diagnostics globals such as
+    # __DebugAdapter/__Profiler, disabled diagnostics, runtime.path); reuse those settings so the
+    # stand-alone run behaves like the VS Code extension. Our library list and workspace keys win.
+    cfg_path = os.path.join(os.path.dirname(lib), "config.json")
+    try:
+        with open(cfg_path, encoding="utf-8") as f:
+            fmtk_settings = (json.load(f) or {}).get("settings") or {}
+    except (OSError, ValueError):
+        fmtk_settings = {}
+    for k, v in fmtk_settings.items():
+        if k.startswith("Lua.workspace."):
+            continue
+        if k == "Lua.runtime.builtin" and isinstance(v, dict):
+            merged = dict(cfg["Lua.runtime.builtin"])
+            merged.update(v)
+            cfg[k] = merged
+        else:
+            cfg[k] = v
     with open(path, "w", encoding="utf-8") as f:
         json.dump(cfg, f, indent=1)
     return dirs
@@ -158,7 +196,7 @@ def main(argv=None):
     p.add_argument("--lls", default=None, help="path to the lua-language-server binary")
     p.add_argument("--checklevel", default="Warning", choices=("Warning", "Information", "Hint"),
                    help="minimum severity to report (default Warning)")
-    p.add_argument("--gen", action="store_true", help="generate the FMTK library into <skill>/.fmtk if none is found")
+    p.add_argument("--gen", action="store_true", help="generate the FMTK library into <skill>/.fmtk if none is found or it was built for another game version")
     p.add_argument("--timeout", type=int, default=300, help="seconds for lua-language-server (default 300)")
     args = p.parse_args(argv)
 
@@ -179,11 +217,18 @@ def main(argv=None):
               "(or put lua-language-server on PATH, or pass --lls PATH / set LLS).")
         return 2
     lib = find_library(args.lib)
+    lib_version = read_library_version(lib) if lib else None
+    stale = bool(lib and lib_version and version and lib_version != version)
+    if stale and args.gen:
+        print("type library at %s was generated for Factorio %s, the installed game is %s — regenerating"
+              % (lib, lib_version, version))
+        lib = None
     if not lib and args.gen:
         try:
             out_parent = os.path.join(SKILL_ROOT, ".fmtk", "factorio-library")
             os.makedirs(out_parent, exist_ok=True)
             lib = generate_library(out_parent, version)
+            lib_version, stale = version, False
         except (RuntimeError, subprocess.SubprocessError, OSError) as exc:
             print("SKIP typecheck: could not generate the FMTK type library: %s" % exc)
             return 2
@@ -191,6 +236,9 @@ def main(argv=None):
         print("SKIP typecheck: FMTK type library not found. Options: run with --gen (needs Node >= 22.7 + npm), "
               "or install the VS Code extension 'Factorio Modding Tool Kit' and generate once, or pass --lib DIR / set FMTK_LIB.")
         return 2
+    if stale:
+        print("warning: the type library at %s was generated for Factorio %s but the installed game is %s; "
+              "results may be stale (run again with --gen to rebuild it)" % (lib, lib_version, version))
 
     tmp = tempfile.mkdtemp(prefix="factorio-typecheck-", dir=fenv.tmp_base())
     try:

@@ -4,8 +4,9 @@
   python test.py check-data    MOD_DIR [--expect TYPE/NAME]... [--allow-unused] [--dump-to FILE]
   python test.py run-tests     MOD_DIR [--ticks N] [--seed S]
   python test.py test-scenario MOD_DIR SCENARIO [--ticks N] [--arg STRING]
+  python test.py test-scenario MOD_DIR --save FILE [--ticks N] [--arg STRING]
   python test.py scan-log      LOGFILE
-  python test.py check         MOD_DIR [--ticks N]        (check-data + run-tests)
+  python test.py check         MOD_DIR [--ticks N] [--scenario-ticks N]   (check-data + run-tests + all scenarios)
 
 check-data  runs `factorio --dump-data --check-unused-prototype-data` with the mod loaded and
             passes when the game exits 0, the log has no errors, the mod actually loaded, and
@@ -24,6 +25,9 @@ test-scenario  runs `factorio --test-scenario <mod>/<scenario> --test-ticks N`: 
             "Test passed", nothing errored and no [TEST] FAIL line was logged. `--test-ticks N` makes
             the game exit 0 even when the test never finished, so the harness requires "Test passed".
             `--arg STRING` is readable in the scenario as `script.test_arg`.
+            `--save FILE` uses `factorio --test-save FILE` instead: a save made with the mod loaded
+            is copied into the sandbox and loaded; the mod's own script calls script.finish_test().
+            `check` runs check-data, run-tests and then every scenario found under scenarios/.
 scan-log    parses a factorio-current.log for errors and [TEST] lines without running the game.
 
 The player's own saves, mods and settings are never touched: each run uses a temporary
@@ -273,15 +277,29 @@ def cmd_scan_log(args):
 
 
 def cmd_test_scenario(args):
-    scen_dir = os.path.join(args.mod_dir, "scenarios", args.scenario)
-    if not os.path.isfile(os.path.join(scen_dir, "control.lua")):
-        print("FAIL test scenario: no %s (a scenario is <mod>/scenarios/<name>/control.lua)"
-              % os.path.join("scenarios", args.scenario, "control.lua"))
-        return 1
+    save_src = getattr(args, "save", None)
+    if save_src:
+        save_src = os.path.abspath(save_src)
+        if not os.path.isfile(save_src):
+            print("FAIL test scenario: no save file: %s" % save_src)
+            return 1
+        label = "save '%s'" % os.path.basename(save_src)
+    else:
+        scen_dir = os.path.join(args.mod_dir, "scenarios", args.scenario)
+        if not os.path.isfile(os.path.join(scen_dir, "control.lua")):
+            print("FAIL test scenario: no %s (a scenario is <mod>/scenarios/<name>/control.lua)"
+                  % os.path.join("scenarios", args.scenario, "control.lua"))
+            return 1
+        label = "scenario '%s'" % args.scenario
     with env.Sandbox([args.mod_dir], keep=args.keep) as sb:
         info = sb.infos[0]
         name = _mod_label(info)
-        launch = ["--test-scenario", "%s/%s" % (info["name"], args.scenario), "--test-ticks", str(args.ticks)]
+        if save_src:
+            save = os.path.join(sb.root, "test-save.zip")
+            shutil.copy2(save_src, save)  # the game may write to the save; never touch the original
+            launch = ["--test-save", save, "--test-ticks", str(args.ticks)]
+        else:
+            launch = ["--test-scenario", "%s/%s" % (info["name"], args.scenario), "--test-ticks", str(args.ticks)]
         if args.arg is not None:
             launch += ["--test-arg", args.arg]
         r = sb.run(*launch, timeout=args.timeout)
@@ -311,23 +329,38 @@ def cmd_test_scenario(args):
         if bad:
             reasons.append("%d failed [TEST] check(s)" % len(bad))
         if not verdict:
-            reasons.append("the scenario did not call script.finish_test(passed) within %d ticks" % args.ticks)
+            reasons.append("the test did not call script.finish_test(passed) within %d ticks" % args.ticks)
         elif verdict.group(1) != "passed":
             reasons.append("script.finish_test(false) at tick %s" % verdict.group(2))
         if reasons:
-            print("FAIL test scenario: %s scenario '%s': %s" % (name, args.scenario, "; ".join(reasons)))
+            print("FAIL test scenario: %s %s: %s" % (name, label, "; ".join(reasons)))
             print("next step: fix the first error or check above, then re-run test-scenario")
             return 1
         v = env.version()[0]
-        print("PASS test scenario: %s scenario '%s' on Factorio %s: Test passed at tick %s; %d [TEST] check(s) passed; no log errors"
-              % (name, args.scenario, v, verdict.group(2), len(unique)))
+        print("PASS test scenario: %s %s on Factorio %s: Test passed at tick %s; %d [TEST] check(s) passed; no log errors"
+              % (name, label, v, verdict.group(2), len(unique)))
         return 0
+
+
+def _scenario_names(mod_dir):
+    """Scenario folders of a mod that have a control.lua: <mod>/scenarios/<name>/control.lua."""
+    sdir = os.path.join(mod_dir, "scenarios")
+    if not os.path.isdir(sdir):
+        return []
+    return sorted(d for d in os.listdir(sdir) if os.path.isfile(os.path.join(sdir, d, "control.lua")))
 
 
 def cmd_check(args):
     rc = cmd_check_data(args)
     rc2 = cmd_run_tests(args)
-    return 1 if (rc or rc2) else 0
+    rc3 = 0
+    for scenario in _scenario_names(args.mod_dir):
+        print("--- scenario '%s' ---" % scenario)
+        ns = argparse.Namespace(mod_dir=args.mod_dir, scenario=scenario, save=None,
+                                ticks=getattr(args, "scenario_ticks", 120), arg=None,
+                                timeout=args.timeout, keep=args.keep)
+        rc3 |= cmd_test_scenario(ns)
+    return 1 if (rc or rc2 or rc3) else 0
 
 
 def main(argv=None):
@@ -354,9 +387,11 @@ def main(argv=None):
     sp.set_defaults(func=cmd_run_tests)
 
     sp = sub.add_parser("test-scenario",
-                        help="run a scenario headless WITH a player: factorio --test-scenario <mod>/<name>")
+                        help="run a scenario headless WITH a player: factorio --test-scenario <mod>/<name> (or --test-save FILE)")
     sp.add_argument("mod_dir", help="mod folder containing info.json and scenarios/<name>/control.lua")
-    sp.add_argument("scenario", help="scenario folder name under <mod>/scenarios/")
+    sp.add_argument("scenario", nargs="?", help="scenario folder name under <mod>/scenarios/ (omit with --save)")
+    sp.add_argument("--save", metavar="FILE",
+                    help="run `factorio --test-save FILE` (a save made with this mod loaded) instead of a scenario")
     sp.add_argument("--ticks", type=int, default=120,
                     help="--test-ticks: the game exits 0 after this many ticks if the test never finished (default 120)")
     sp.add_argument("--arg", default=None, help="text passed as --test-arg (readable as script.test_arg)")
@@ -369,15 +404,20 @@ def main(argv=None):
     sp.add_argument("--allow-unused", action="store_true")
     sp.set_defaults(func=cmd_scan_log)
 
-    sp = sub.add_parser("check", help="check-data + run-tests")
+    sp = sub.add_parser("check", help="check-data + run-tests + every scenarios/<name>/control.lua")
     add_common(sp)
     sp.add_argument("--ticks", type=int, default=60)
+    sp.add_argument("--scenario-ticks", type=int, default=120,
+                    help="--test-ticks for the scenarios found under scenarios/ (default 120)")
     sp.add_argument("--seed", default="1")
     sp.add_argument("--expect", action="append", default=[])
     sp.add_argument("--allow-unused", action="store_true")
     sp.set_defaults(func=cmd_check)
 
     args = p.parse_args(argv)
+    if args.cmd == "test-scenario":
+        if bool(args.scenario) == bool(args.save):
+            p.error("test-scenario: give either a scenario name or --save FILE")
     return args.func(args)
 
 

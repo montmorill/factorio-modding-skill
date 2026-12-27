@@ -48,11 +48,12 @@ Everything runs on Python 3.9+ (standard library only, no pip install). `scripts
 | `python scripts/lint.py MOD_DIR` | static lint: info.json, JSON, locale parity, FMTK-aligned changelog, Factorio-specific 2.1 Lua smells; also a fallback for `global.*`/`os./io.`/`entity.active =`/`minable =` when selene is not installed |
 | `python scripts/typecheck.py MOD_DIR [--gen]` | optional static type check (lua-language-server + FMTK type library): catches misspelt fields, unknown event fields, nonexistent `defines.*` and undefined globals without launching the game; exit 2 when the tooling is missing |
 | `python scripts/lualint.py MOD_DIR` | optional general Lua lint (selene + a Factorio standard library, `templates/selene/`): undefined/unused variables, duplicate keys, same-condition if/elseif, empty loops, parse errors; rules overridable in `MOD_DIR/selene.toml`; exit 2 when selene is unavailable |
+| `python scripts/doccheck.py` | optional doc check: every `Lua*` name and `defines.*` reference in SKILL.md, README.md and references/*.md must exist in the installed version's API JSON (catches doc drift); skip when no API JSON is available; never blocks the default loop |
 | `python scripts/fmtk.py [MOD_DIR]` | FMTK status + install guide (exit 2 when FMTK is missing); with MOD_DIR runs FMTK's own LSP diagnostics over `changelog.txt` and `locale/*.cfg` — the "is fmtk happy?" check |
 | `python scripts/test.py check-data MOD_DIR [--expect TYPE/NAME] [--dump-to FILE]` | data stage: `--dump-data` with the mod loaded |
 | `python scripts/test.py run-tests MOD_DIR [--ticks N]` | control stage: `--create` + `--benchmark`, reads `[TEST]` lines |
-| `python scripts/test.py test-scenario MOD_DIR SCENARIO [--ticks N] [--arg S]` | headless **with a player**: runs `<mod>/scenarios/<SCENARIO>/control.lua`; scenario ends with `script.finish_test(passed)`; use for GUI / player code |
-| `python scripts/test.py check MOD_DIR` | both game stages in one go |
+| `python scripts/test.py test-scenario MOD_DIR SCENARIO [--ticks N] [--arg S]` | headless **with a player**: runs `<mod>/scenarios/<SCENARIO>/control.lua`; scenario ends with `script.finish_test(passed)`; use for GUI / player code. `--save FILE` runs `--test-save` on a save instead |
+| `python scripts/test.py check MOD_DIR` | check-data + run-tests + every scenario under `scenarios/`, in one go |
 | `python scripts/test.py scan-log FILE` | parse any `factorio-current.log` without the game |
 
 Environment: `FACTORIO_ROOT` / `FACTORIO_DATA` override detection; `HTTPS_PROXY` (e.g.
