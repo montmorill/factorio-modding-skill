@@ -85,11 +85,33 @@ class LuaSmells(TempModCase):
         self.assertIn("math.randomseed does nothing", out)
         self.assertIn("__self was removed", out)
 
-    def test_general_lua_not_linted_here(self):
-        self.append("control.lua", '\nlocal a = global.x\nlocal b = os.time()\n')
-        rc, out = run_lint(self.mod)
+    def test_general_checks_skipped_when_selene_available(self):
+        orig = lmod._selene_available
+        lmod._selene_available = lambda: True
+        try:
+            self.append("control.lua", '\nlocal a = global.x\nlocal b = os.time()\nentity.active = false\nentity.minable = false\n')
+            rc, out = run_lint(self.mod)
+        finally:
+            lmod._selene_available = orig
         self.assertEqual(rc, 0, out)
         self.assertIn("0 warning(s)", out)
+        self.assertIn("selene found", out)
+        self.assertNotIn("renamed to storage", out)
+
+    def test_general_checks_run_as_fallback_without_selene(self):
+        orig = lmod._selene_available
+        lmod._selene_available = lambda: False
+        try:
+            self.append("control.lua", '\nlocal a = global.x\nlocal b = os.time()\nentity.active = false\nentity.minable = false\n')
+            rc, out = run_lint(self.mod)
+        finally:
+            lmod._selene_available = orig
+        self.assertEqual(rc, 0, out)  # warnings only
+        self.assertIn("selene not found", out)
+        self.assertIn("renamed to storage", out)
+        self.assertIn("os/io libraries are not available", out)
+        self.assertIn("entity.active is read-only in 2.1", out)
+        self.assertIn("entity.minable is read-only in 2.1", out)
 
 
 class RepoFilesPass(unittest.TestCase):

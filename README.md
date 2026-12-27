@@ -103,11 +103,12 @@ examples/
   template with 0 errors / 0 warnings, and flags undefined variables, duplicate table keys,
   same-condition elseif (errors) and unused variables, multiple statements, empty loops (warnings);
   a per-project `selene.toml` overrides rule severities; exits 2 when selene is unavailable.
-- `lint.py` no longer tries to be a general Lua linter: general Lua diagnostics belong to
-  `typecheck.py` / `lualint.py`, `lint.py` keeps Factorio-specific heuristics (setting_type,
-  empty `data:extend`, `category =`, `math.randomseed`, `__self`) plus structural checks, with
-  changelog rules aligned to FMTK's LSP (99-dash separators, standard categories, no trailing
-  separator, duplicate category/entry). `typecheck.py` de-duplicates LuaLS's repeated diagnostics.
+- `lint.py` keeps Factorio-specific heuristics (setting_type, empty `data:extend`, `category =`,
+  `math.randomseed`, `__self`) plus structural checks, with changelog rules aligned to FMTK's LSP
+  (99-dash separators, standard categories, no trailing separator, duplicate category/entry).
+  General Lua diagnostics belong to `typecheck.py` / `lualint.py`; when selene is not found,
+  `lint.py` runs a built-in fallback for `global.*`, `os./io.`, `entity.active =` and
+  `entity.minable =`. `typecheck.py` de-duplicates LuaLS's repeated diagnostics.
 - `typecheck.py` (optional; needs lua-language-server from the VS Code `sumneko.lua` extension and
   an FMTK type library, `--gen` builds one with `npx`) passes on the example and the template,
   reports `event.created_entity`, `defines.inventory.no_such_slot` and `defines.comparator` as

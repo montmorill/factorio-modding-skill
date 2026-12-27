@@ -19,7 +19,9 @@ Checks:
                   General Lua diagnostics (undefined globals, unused variables, duplicate keys,
                   shadowing, syntax, Lua 5.2 vs 5.3) belong to real tools, not to this regex list:
                   scripts/typecheck.py (lua-language-server + FMTK types) or scripts/lualint.py
-                  (selene with a Factorio standard library).
+                  (selene with a Factorio standard library). When selene cannot be found, lint.py
+                  runs a fallback for four of them: global.*, os./io. calls, entity.active = and
+                  entity.minable = (the last two are read-only in 2.1).
 
 This is a lint, not a verdict: check-data and run-tests prove the mod actually loads and runs.
 Exit code 0 = no errors (warnings allowed), 1 = at least one error.
@@ -46,6 +48,20 @@ LUA_SMELLS = [
     (re.compile(r'\bmath\.randomseed\s*\('), "warn",
      "math.randomseed does nothing in Factorio; use a LuaRandomGenerator via game.create_random_generator"),
     (re.compile(r'\b__self\b'), "warn", "__self was removed in Factorio 2.0"),
+]
+
+# General Lua / API checks that a real Lua linter does better (selene via scripts/lualint.py, or
+# lua-language-server + FMTK types via scripts/typecheck.py). They run here ONLY as a fallback
+# when selene cannot be found, so the zero-dependency lint still catches these without Node/Rust.
+FALLBACK_LUA_SMELLS = [
+    (re.compile(r'(?<![\w.])global\s*[.\[]'), "warn",
+     "global was renamed to storage in Factorio 2.0 (fallback check; selene/typecheck know this better)"),
+    (re.compile(r'(?<![\w.])(os|io)\.[a-z_]+'), "warn",
+     "os/io libraries are not available in Factorio's Lua (fallback check)"),
+    (re.compile(r'\.active\s*=\s*[^=]'), "warn",
+     "entity.active is read-only in 2.1 (it did nothing / errored); use disabled_by_script"),
+    (re.compile(r'\.minable\s*=\s*[^=]'), "warn",
+     "entity.minable is read-only in 2.1; use minable_flag"),
 ]
 
 DEP_RE = re.compile(r"^([?!~+]|\(\?\))?\s*([A-Za-z0-9][A-Za-z0-9._-]*)(?:\s*(>=|<=|==|=|>|<)\s*(\d+\.\d+(?:\.\d+)?))?$")
@@ -278,7 +294,18 @@ def check_changelog(mod_dir, info, rep):
 
 # --------------------------------------------------------------------------- lua smells
 
-def check_lua(mod_dir, rep):
+def _selene_available():
+    """True when selene (the real Lua linter that lualint.py wraps) can be found here."""
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import lualint
+        return lualint.find_selene() is not None
+    except Exception:
+        return False
+
+
+def check_lua(mod_dir, rep, general_smells=True):
+    smells = LUA_SMELLS + (FALLBACK_LUA_SMELLS if general_smells else [])
     for root, dirs, files in os.walk(mod_dir):
         dirs[:] = [d for d in dirs if d not in (".git", "__pycache__", ".cache")]
         for fn in sorted(files):
@@ -296,7 +323,7 @@ def check_lua(mod_dir, rep):
                 code = line.split("--", 1)[0]
                 if not code.strip():
                     continue
-                for rx, sev, msg in LUA_SMELLS:
+                for rx, sev, msg in smells:
                     if rx.search(code):
                         rep.add(sev, "%s:%d" % (rel, i), msg)
 
@@ -314,7 +341,12 @@ def main(argv=None):
     check_json_files(mod_dir, rep)
     check_locale(mod_dir, rep)
     check_changelog(mod_dir, info, rep)
-    check_lua(mod_dir, rep)
+    selene = _selene_available()
+    if selene:
+        print("note: selene found — general Lua checks (global., os./io., entity.active/minable =) are left to lualint.py / typecheck.py")
+    else:
+        print("note: selene not found — running the built-in fallback for general Lua checks; install selene (scripts/lualint.py) for the full lint")
+    check_lua(mod_dir, rep, general_smells=not selene)
     name = (info or {}).get("name", os.path.basename(mod_dir))
     if rep.errors:
         print("FAIL static checks: %s (%d error(s), %d warning(s))" % (name, rep.errors, rep.warnings))

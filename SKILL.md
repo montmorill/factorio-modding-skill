@@ -45,7 +45,7 @@ Everything runs on Python 3.9+ (standard library only, no pip install). `scripts
 | `python scripts/lookup.py LuaEntity --member destroy --brief` | exact API contract from official JSON (uses the installed game's `doc-html/` JSON when present, else downloads and caches the version's snapshot) |
 | `python scripts/lookup.py --grep split --stage runtime` | find a symbol name you only remember partially |
 | `python scripts/lookup.py defines --member inventory` | enumerate `defines.*` values |
-| `python scripts/lint.py MOD_DIR` | static lint: info.json, JSON, locale parity, changelog, known 2.1 Lua smells |
+| `python scripts/lint.py MOD_DIR` | static lint: info.json, JSON, locale parity, FMTK-aligned changelog, Factorio-specific 2.1 Lua smells; also a fallback for `global.*`/`os./io.`/`entity.active =`/`minable =` when selene is not installed |
 | `python scripts/typecheck.py MOD_DIR [--gen]` | optional static type check (lua-language-server + FMTK type library): catches misspelt fields, unknown event fields, nonexistent `defines.*` and undefined globals without launching the game; exit 2 when the tooling is missing |
 | `python scripts/lualint.py MOD_DIR` | optional general Lua lint (selene + a Factorio standard library, `templates/selene/`): undefined/unused variables, duplicate keys, same-condition if/elseif, empty loops, parse errors; rules overridable in `MOD_DIR/selene.toml`; exit 2 when selene is unavailable |
 | `python scripts/fmtk.py [MOD_DIR]` | FMTK status + install guide (exit 2 when FMTK is missing); with MOD_DIR runs FMTK's own LSP diagnostics over `changelog.txt` and `locale/*.cfg` — the "is fmtk happy?" check |

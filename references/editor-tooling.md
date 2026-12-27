@@ -228,7 +228,7 @@ npx fmtk lsp                                          # locale/changelog LSP ser
 | `Techrocket9/fklua-mod-toolkit` | FMTK fork for FkLua projects. |
 | `echochamber.factorio-menu-designer` | Open VSX extension for `*.fui.lua` GUI preview + diagnostics. |
 | `Krealle/luals-check-action` | GitHub Action running LuaLS checks in CI. |
-| `selene` (Kampfkarren/selene) | Fast standalone Lua linter (Rust, single binary). Not Factorio-aware by default, but a custom standard library (`templates/selene/factorio.yml`: Lua 5.2 base + Factorio globals) and per-rule severity config (`selene.toml`, `[rules]`) make it useful; this skill wraps it in `scripts/lualint.py`. Official release has Lua 5.2 syntax features compiled out (`goto` → parse error). |
+| `selene` (Kampfkarren/selene) | Fast standalone Lua linter (Rust, single binary). Not Factorio-aware by default, but a custom standard library (`templates/selene/factorio.yml`: Lua 5.2 base + Factorio globals) and per-rule severity config (`selene.toml`, `[rules]`) make it useful; this skill wraps it in `scripts/lualint.py`. Official release has Lua 5.2 syntax features compiled out (`goto` → parse error). When selene is absent, `lint.py` falls back to regex checks for `global.*`, `os./io.`, `entity.active =` and `minable =`. |
 
 Neovim: generate the library with `fmtk docs` and add it to the LSP's `workspace.library` (LuaLS)
 or use an EmmyLua client; `nvim-dap` has no built-in Factorio adapter entry — configure one by hand

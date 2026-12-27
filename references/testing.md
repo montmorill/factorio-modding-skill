@@ -111,7 +111,11 @@ Guidelines:
 
 `lint.py` only knows a fixed list of 2.1-specific smells by regex plus structural checks
 (info.json, locale parity, changelog). General Lua diagnostics come from real tools, all optional,
-all exit code **2 = skipped** when their tooling is missing — they never block the default loop:
+all exit code **2 = skipped** when their tooling is missing — they never block the default loop.
+`lint.py` itself notices whether selene is available: if yes it leaves general Lua checks to the
+tools below (prints a `note: selene found ...` line); if no it runs a built-in fallback for four of
+them — `global.*`, `os./io.` calls, `entity.active =` and `entity.minable =` (prints
+`note: selene not found ...`):
 
 | Tool | Command | Finds |
 |---|---|---|
