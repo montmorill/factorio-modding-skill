@@ -34,6 +34,8 @@ python scripts/test.py run-tests path/to/my-mod --ticks 120
 Useful flags:
 
 - `--expect TYPE/NAME` (repeatable): fail unless `data.raw[TYPE][NAME]` exists, e.g. `--expect recipe/my-item`.
+  `TYPE` is the `data.raw` prototype type key — `item/`, `recipe/`, `technology/`, `furnace/` …
+  (not a generic `entity/`: `--expect entity/x` fails even when the entity loaded fine).
 - `--dump-to FILE`: save `data-raw-dump.json` (the full `data.raw` of the installed game + your mod) so you can search it.
 - `--allow-unused`: do not fail on "prototype value was not used" warnings (off by default on purpose — see below).
 - `--ticks N` (default 60): how many ticks the benchmark run simulates; `--seed S` (default 1) for reproducible maps.

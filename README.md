@@ -109,8 +109,8 @@ examples/
 - `test.py check` now also runs every `scenarios/*/control.lua`; `test-scenario --save FILE`
   wraps `--test-save` (verified on 2.1.28: `Test passed at tick 1`, exit 0).
 - `doccheck.py` checks 16 docs (253 `Lua*` mentions, 73 `defines.*` references) against the
-  2.1.28 API JSON; it found one real doc error (`LuaLabelStyle` does not exist — fixed) and
-  catches typos such as `LuaEntty` / `defines.inventory.chset`.
+  2.1.28 API JSON; it found one real doc error (a class name the game does not have — fixed) and
+  reports misspelt Lua class names and `defines.*` references as `file:line` findings.
 - `typecheck.py --gen` writes a `.factorio-version` marker and warns on a version mismatch;
   FMTK's `config.json` settings are merged into the temporary `.luarc.json`.
 - `lookup.py` reads the installed game's `doc-html/` JSON when the version matches (offline);

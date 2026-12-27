@@ -38,6 +38,7 @@ How to use this file:
 | `LuaEntity doesn't contain key X` on an entity that is not the right type | a member documented on `LuaEntity` can be restricted to certain prototype subclasses (`subclasses` list in the lookup output) | check `subclasses` with `lookup.py LuaEntity --member X` before calling; LuaObjects are not plain tables with nil for unknown fields `[API]` |
 | Positional arguments land in the wrong slot | the API JSON lists members and parameters alphabetically; the documented position is the `order` field (lookup output keeps the JSON order — read the `order` numbers) | e.g. `script.on_nth_tick(tick, handler)` (tick order 0), `script.register_metatable(name, metatable)`, `schedule.add_wait_condition(record_position, condition_index, type)` `[docs]` |
 | A teammate cannot join / desyncs after one player edited a mod file by hand | the game compares mod checksums at connect time; any byte counts | ship changes as a version bump to every player, never as a local edit `[wiki]` |
+| `Undefined field 'player'` (LuaLS + FMTK types) on `game.forces.player` | `game.forces` is a `LuaCustomTable` keyed by name or index; the type library does not model dot access | use bracket indexing: `game.forces["player"]`, `game.forces["enemy"]` `[2.1.28][API]` |
 
 ## Data stage (prototypes, settings, dependencies)
 
@@ -76,6 +77,9 @@ How to use this file:
 | A blueprint converted to Lua loses its wires | the `wires` list is not represented | keep the wire list and re-connect (`get_wire_connector(...).connect_to(...)`), wires raise no event `[game]` |
 | A tiled grid of blueprint blocks reports many "failures" at the borders | pieces shared with the neighbouring block already exist | count duplicate/shared pieces separately instead of as errors `[game]` |
 | Need to heat a fluid other than water | — | no script: copy the heat exchanger (`boiler`), set `fluid_box.filter` and `output_fluid_box.filter` to the same fluid and `target_temperature`; raise the fluid's `max_temperature`; a recipe ingredient with `minimum_temperature` then demands the hot fluid `[game]` |
+| Load error: `source_inventory_size can't be larger than 1` on a furnace prototype | furnaces have a single input slot | leave `source_inventory_size` at 1 (or omit it); `result_inventory_size` may be larger `[2.1.28]` |
+| `Entity is not assembling-machine.` from `entity.set_recipe("...")` | `set_recipe`/`get_recipe` are for assembling machines; a furnace picks the recipe from what is in its input (auto-smelt) | do not set a recipe on furnaces; insert fuel + ingredients and let it smelt `[2.1.28]` |
+| Furnace refuses an ingredient: `inventory.insert{...}` returns 0, `can_insert` is false | the furnace input slot only accepts items of recipes that were `enabled = true` in the prototype; a smelting recipe unlocked at runtime (`technologies[...].researched = true`, `force.recipes[...].enabled = true`, `research_all_technologies()`, a finished `on_research_finished`) stayed rejected in headless 2.1.28 test worlds | keep smelting recipes `enabled = true` and let the technology unlock the machine recipe instead; check with `can_insert` `[2.1.28]` (headless test worlds) |
 
 ## GUI
 
@@ -93,6 +97,7 @@ How to use this file:
 | GUI code "passed" headless but is broken in game | headless has no player, `player.gui.*` never executes | list GUI as "needs in-game check" `[docs]` |
 | `on_gui_closed` not raised when the player disconnects or dies | the event is only raised while the player controller is valid | do cleanup from other signals too; do not open another GUI inside `on_gui_closed` (it gets force-closed) `[API]` |
 | Clicks on a mod window in a "Tips and tricks" scene do nothing | tip scenes do not deliver input to mod GUI | run the action through `remote.call` and open the window; fill visible widgets directly through `player.gui` tags (also raises no event) `[game]` |
+| A window stays on screen after `element.parent.destroy()` in a click handler | the clicked button's parent is the inner flow, not the frame | destroy the top-level element (`element.parent.parent` for frame -> flow -> button) or keep a frame reference; assert with `player.gui.screen["my-window"] == nil` `[2.1.28]` |
 
 ## Trains and rail (details and code in `trains.md`)
 
