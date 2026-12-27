@@ -27,6 +27,7 @@ local function on_click(event)
   end
   clicked = true
   local player = game.get_player(event.player_index)
+  if not player then return end -- get_player returns LuaPlayer|nil; a real click always has one
   local frame = element.parent
   -- note: element names with a '-' must use bracket access; `frame.selftest-label` is parsed as subtraction
   frame["selftest-label"].caption = "clicked"

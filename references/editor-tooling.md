@@ -176,7 +176,10 @@ for `factorio --dap`. Zed: only via factorio-rs. VS Code: the FMTK extension is 
   cannot be raised through script, `--test-ticks` timeout exits 0 and is therefore treated as
   unfinished); use it for GUI and other player-dependent code. `run-tests` uses `--create` +
   `--benchmark` (no player).
-- For static checks in CI, the FMTK/EmmyLua route is the recommended one; `lint.py` stays
-  dependency-free and only lints what regexes can catch.
+- `scripts/typecheck.py MOD_DIR` is this skill's optional bridge into that toolchain: it runs
+  lua-language-server (from the `sumneko.lua` VS Code extension or PATH) with an FMTK type library
+  (`--gen` builds one via `npx --yes --package factoriomod-debug fmtk docs ...`, offline from
+  `doc-html` when present) and reports `file:line [Warning] ...`. Missing tooling means exit code 2
+  (skipped), never a failure. `lint.py` stays dependency-free and only lints what regexes can catch.
 
 Related files: `testing.md`, `api-lookup.md`, `pitfalls.md`.

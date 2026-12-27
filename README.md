@@ -45,6 +45,7 @@ python scripts/lint.py examples/selftest-mod           # static lint
 python scripts/test.py check examples/selftest-mod # data stage + control stage in game
 python scripts/test.py test-scenario examples/selftest-mod gui-smoke --arg hello  # with a player
 python scripts/lookup.py LuaEntity --member destroy --brief
+python scripts/typecheck.py examples/selftest-mod          # optional: needs lua-language-server + FMTK library
 ```
 
 ## Layout
@@ -67,10 +68,11 @@ references/               topic files loaded on demand
   mechanics.md            ratios, formulas, hard limits
   editor-tooling.md       FMTK, Lua stubs (LuaLS/EmmyLua), the built-in --dap debugger, editor setups
 scripts/
-  env.py                 locate the game, detect the version, isolated sandbox
-  test.py        check-data / run-tests / test-scenario / scan-log / check
-  lint.py            static lint (info.json, JSON, locale parity, changelog, 2.1 Lua smells)
-  lookup.py           exact API lookup from official JSON, per version, cached
+  env.py                  locate the game, detect the version, isolated sandbox
+  lint.py                 static lint (info.json, JSON, locale parity, changelog, 2.1 Lua smells)
+  lookup.py               exact API lookup from official JSON, per version, cached
+  test.py                 check-data / run-tests / test-scenario / scan-log / check
+  typecheck.py            optional static type check (lua-language-server + FMTK type library)
 templates/
   CLAUDE.md               project rules template for a mod repository
   new-mod/                minimal mod skeleton (passes all checks)
@@ -89,6 +91,10 @@ examples/
   `--test-ticks` (the game exits 0 there; the harness still fails it).
 - `lookup.py` reads the installed game's `doc-html/` JSON when the version matches (offline);
   was exercised on runtime classes, prototype properties, events, defines and grep.
+- `typecheck.py` (optional; needs lua-language-server from the VS Code `sumneko.lua` extension and
+  an FMTK type library, `--gen` builds one with `npx`) passes on the example and the template,
+  reports `event.created_entity`, `defines.inventory.no_such_slot` and `defines.comparator` as
+  warnings, and exits 2 when the tooling is missing.
 
 ## Not covered yet
 

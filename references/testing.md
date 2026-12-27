@@ -15,6 +15,7 @@ elsewhere `python3`. All three are standard-library-only and accept `--help`.
 | Command | What it launches | Catches |
 |---|---|---|
 | `python scripts/lint.py MOD_DIR` | nothing (static) | bad `info.json`, broken JSON, locale parity, changelog grammar, known 2.1 Lua smells |
+| `python scripts/typecheck.py MOD_DIR [--gen]` | nothing (lua-language-server + FMTK types, optional) | misspelt fields, unknown event fields, nonexistent `defines.*`, nil-safety warnings; exit 2 = tooling missing |
 | `python scripts/test.py check-data MOD_DIR` | `factorio --dump-data --check-unused-prototype-data` | data-stage errors, unknown prototype properties, mod not loading |
 | `python scripts/test.py run-tests MOD_DIR [--ticks N]` | `--create` a map, then `--benchmark --benchmark-ticks N` | control-stage Lua errors, failed `[TEST]` checks, no test results |
 | `python scripts/test.py test-scenario MOD_DIR SCENARIO [--ticks N] [--arg S]` | `factorio --test-scenario <mod>/<name> --test-ticks N` — headless **with a player** | `player.gui.*` code, player-related handlers; verdict via `script.finish_test(passed)` |
@@ -104,6 +105,28 @@ Guidelines:
   run (load path) — the two-launch design already exercises save → load.
 - Something that only happens "after a while" needs enough ticks: at speed 1 there are 60 ticks/s
   of game time, so `--ticks 600` simulates 10 game seconds as fast as the CPU allows.
+
+## Static type check (optional, no game launch)
+
+`lint.py` only knows a fixed list of 2.1 smells by regex. When the tooling is installed,
+`python scripts/typecheck.py MOD_DIR [--gen]` runs **lua-language-server** over the mod with the
+**FMTK type library** and reports real type errors at `file:line` — misspelt fields, wrong event
+fields, nonexistent `defines.*`, nil-safety warnings — in a few seconds without starting Factorio.
+It is optional and never blocks the default loop: exit code 0 = clean, 1 = problems, **2 = skipped**
+(no lua-language-server or no type library; the message says what is missing).
+
+- Looks for `lua-language-server` from `LLS`, PATH, or the newest
+  `~/.vscode/extensions/sumneko.lua-*/server/bin/`; for the library: `FMTK_LIB` / `--lib`,
+  `<skill>/.fmtk/factorio-library/factorio/library`, or FMTK's own
+  `%APPDATA%\Factorio\mods\.fmtk\factorio-library\...`. `--gen` builds one with
+  `npx --yes --package factoriomod-debug fmtk docs ...` (Node >= 22.7; offline from
+  `<install>/doc-html` when present, ~1 min the first time).
+- Verified on 2.1.28: example and template pass; a probe using `event.created_entity`,
+  `defines.inventory.no_such_slot` and `defines.comparator` produced exactly those three
+  `[Warning] Undefined field ...` lines. The scenario `gui-smoke` also tripped a real
+  `need-check-nil` on `game.get_player(...)` — fixed with an `if not player then return end` guard.
+- A real false positive can be silenced in code with `---@diagnostic disable-next-line: <code>`
+  (the code is in parentheses at the end of the message, e.g. `(undefined-field)`).
 
 ## Reading failures
 

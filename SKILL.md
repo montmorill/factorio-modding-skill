@@ -46,6 +46,7 @@ Everything runs on Python 3.9+ (standard library only, no pip install). `scripts
 | `python scripts/lookup.py --grep split --stage runtime` | find a symbol name you only remember partially |
 | `python scripts/lookup.py defines --member inventory` | enumerate `defines.*` values |
 | `python scripts/lint.py MOD_DIR` | static lint: info.json, JSON, locale parity, changelog, known 2.1 Lua smells |
+| `python scripts/typecheck.py MOD_DIR [--gen]` | optional static type check (lua-language-server + FMTK type library): catches misspelt fields, unknown event fields and nonexistent `defines.*` without launching the game; exits 2 when the tooling is missing, never blocks the default loop |
 | `python scripts/test.py check-data MOD_DIR [--expect TYPE/NAME] [--dump-to FILE]` | data stage: `--dump-data` with the mod loaded |
 | `python scripts/test.py run-tests MOD_DIR [--ticks N]` | control stage: `--create` + `--benchmark`, reads `[TEST]` lines |
 | `python scripts/test.py test-scenario MOD_DIR SCENARIO [--ticks N] [--arg S]` | headless **with a player**: runs `<mod>/scenarios/<SCENARIO>/control.lua`; scenario ends with `script.finish_test(passed)`; use for GUI / player code |
@@ -64,8 +65,9 @@ snapshots are cached in `%LOCALAPPDATA%\factorio-modding-skill\api\<version>\` (
    `examples/selftest-mod/`. Project rules template: `templates/CLAUDE.md`.
 3. Look up every API you are about to use with `lookup.py`; read the fitting reference file (table below).
 4. Data stage: write `data.lua` / `prototypes/*.lua`; run `lint.py` and `check-data --expect ...`.
+   Where the tooling is installed, `typecheck.py MOD_DIR` gives real type errors (exit 2 = skipped, not a failure).
 5. Control stage: write `control.lua` with `[TEST] PASS|FAIL` checks (see `references/testing.md`); run `run-tests --ticks N`.
-6. Fix the first reported error, re-run. Repeat until all three pass.
+6. Fix the first reported error, re-run. Repeat until `lint.py`, `check-data` and `run-tests` pass.
 7. Package and publish per `references/publishing.md` (only when asked).
 
 ## Where to read what

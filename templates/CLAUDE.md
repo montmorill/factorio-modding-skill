@@ -33,6 +33,8 @@ python {{SKILL_DIR}}/scripts/lint.py .
 python {{SKILL_DIR}}/scripts/test.py check-data .
 python {{SKILL_DIR}}/scripts/test.py run-tests . --ticks {{TICKS}}
 # GUI / player code: python {{SKILL_DIR}}/scripts/test.py test-scenario . <scenario-name>
+# optional type check (needs lua-language-server + FMTK type library; exit 2 = skipped):
+# python {{SKILL_DIR}}/scripts/typecheck.py .
 ```
 
 - Report results only from the output of this run — never from memory or old logs.
