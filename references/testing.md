@@ -186,6 +186,39 @@ python scripts/lualint.py MOD_DIR [--config FILE] [--selene PATH] [--no-install]
   an empty loop produced exactly those errors/warnings. `io`/`os`/`global.x` are **not** flagged by
   this selene build — `typecheck.py` reports `io` and `storag` as undefined globals instead.
 
+## Seeing it in your own game window (manual play / debugging)
+
+The harness above is headless. To look at a mod yourself — icons placed on the map, the GUI window
+drawn, real clicks — open the windowed game in the same isolated sandbox:
+
+```
+python scripts/play.py MOD_DIR                       # main menu: Single player -> New game
+python scripts/play.py MOD_DIR --new-game            # straight into a fresh freeplay map
+python scripts/play.py MOD_DIR --scenario NAME       # straight into <mod>/scenarios/<NAME>
+python scripts/play.py MOD_DIR --save FILE           # load a save (a copy)
+```
+
+- Only base + this mod are loaded; the player's saves/mods/settings are not touched. Close the
+  game window and the script prints the last `[TEST]` lines and log errors (exit 1 on errors).
+- The first frame takes ~20–45 s (sound/graphics loading); the player's `crop-cache.dat` is copied
+  into the sandbox to skip regenerating it. `--keep` keeps the sandbox, Ctrl+C stops waiting and
+  leaves the game and sandbox in place.
+- Steam builds restart themselves on windowed start (`Steam requires game restart, restarting...`)
+  and the first process exits at once; `play.py` waits for the real game process via its command
+  line, so do not kill the process that returns immediately.
+- `--scenario` runs the scenario's `control.lua` with a real player: `script.finish_test()` does
+  nothing outside `--test-scenario`, so the window stays open for you to see and click (e.g. the
+  `info-panel` scenario's Close button).
+- In freeplay, the console (`~`) helps: `/c game.player.force.technologies["my-tech"].researched = true`
+  unlocks a technology, `/c game.player.insert{name = "my-item", count = 10}` gives items,
+  `/editor` or `/cheat` for test setups. `log("...")` lines and errors go to the sandbox log the
+  script prints at the end.
+- Breakpoints: with the FMTK VS Code extension installed (see `editor-tooling.md`), a launch
+  configuration `{"type": "factorio", "request": "launch", "name": "Factorio", "factorioArgs":
+  ["--load-scenario", "<mod>/<scenario>"]}` in `.vscode/launch.json` debugs the windowed game over
+  the game's built-in DAP server (`--dap`, 2.1+); FMTK picks up the workspace's mods folder (its
+  own suggested layout: open the Factorio `mods` folder as workspace, mods as subfolders).
+
 ## Reading failures
 
 The harness classifies every log entry and prints the most useful line first:

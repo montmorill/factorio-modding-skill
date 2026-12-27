@@ -59,6 +59,7 @@ python scripts/lualint.py examples/selftest-mod            # optional: selene + 
 python scripts/fmtk.py                                    # is FMTK installed? (install guide if not)
 python scripts/fmtk.py examples/selftest-mod              # optional: FMTK LSP changelog/locale diagnostics
 python scripts/doccheck.py                                 # optional: API names in the docs exist in the 2.1.28 JSON
+python scripts/play.py examples/selftest-mod --new-game    # open the real game with the mod (close window to return)
 ```
 
 ## Layout
@@ -86,6 +87,7 @@ scripts/
   fmtk.py                 FMTK status + install guide; FMTK LSP changelog/locale diagnostics
   lint.py                 static lint (info.json, JSON, locale parity, FMTK-aligned changelog, 2.1 Lua smells)
   lookup.py               exact API lookup from official JSON, per version, cached
+  play.py                 open the windowed game with a mod in an isolated sandbox (scenario / new game / save)
   lualint.py              optional general Lua lint: selene + Factorio standard library (templates/selene/)
   test.py                 check-data / run-tests / test-scenario (+ --save) / scan-log / check (+ all scenarios)
   typecheck.py            optional static type check (lua-language-server + FMTK type library)
