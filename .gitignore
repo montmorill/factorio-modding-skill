@@ -1,4 +1,9 @@
+# --- dotfiles -----------------------------------------------------------------
+# Local editor config, research notes and dotfiles stay untracked (.vscode/,
+# .research/, .markdownlintignore, .prettierignore, ...); only this file is kept.
 .*
+!.gitignore
+
+# --- Python -------------------------------------------------------------------
 __pycache__/
 *.pyc
-!.gitignore
