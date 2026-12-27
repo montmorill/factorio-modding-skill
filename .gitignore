@@ -5,6 +5,8 @@
 !.gitignore
 # CI workflow is tracked
 !.github/
+# Claude Code plugin manifests are tracked
+!.claude-plugin/
 
 # --- Python -------------------------------------------------------------------
 __pycache__/

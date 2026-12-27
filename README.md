@@ -25,16 +25,23 @@ that was run against the real game:
 
 ## Install
 
-This repository root **is** the skill folder (`SKILL.md`, `references/`, `scripts/`, …). Put it
-into a skills directory under the name `factorio-modding`:
+**As a Claude Code plugin (recommended)** — the repo is also a plugin marketplace:
+
+```
+/plugin marketplace add montmorill/factorio-modding-skill
+/plugin install factorio-modding@factorio-modding-skill
+```
+
+**As a plain skill folder** — this repository root **is** the skill folder (`SKILL.md`,
+`references/`, `scripts/`, …). Put it into a skills directory under the name `factorio-modding`:
 
 ```sh
 # personal (all projects)
-git clone <repo-url> ~/.claude/skills/factorio-modding
+git clone https://github.com/montmorill/factorio-modding-skill ~/.claude/skills/factorio-modding
 # or per project
-git clone <repo-url> <project>/.claude/skills/factorio-modding
-# from a local checkout without git:
-cp -r . ~/.claude/skills/factorio-modding   # the local-only upstream/ folder is git-ignored and not needed
+git clone https://github.com/montmorill/factorio-modding-skill <project>/.claude/skills/factorio-modding
+# from a local checkout without git (tracked files only):
+git archive HEAD | tar -x -C ~/.claude/skills/factorio-modding
 ```
 
 Or point an agent at this folder directly. No build step, no dependencies.

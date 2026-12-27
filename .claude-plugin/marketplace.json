@@ -1,0 +1,15 @@
+{
+  "name": "factorio-modding-skill",
+  "owner": {
+    "name": "montmorill",
+    "url": "https://github.com/montmorill"
+  },
+  "description": "Agent skill for writing, testing and publishing Factorio 2.1 mods.",
+  "plugins": [
+    {
+      "name": "factorio-modding",
+      "source": "./",
+      "description": "Factorio 2.1 modding skill: references, API lookup, lint/typecheck/selene, FMTK, headless game tests."
+    }
+  ]
+}

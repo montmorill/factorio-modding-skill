@@ -1,0 +1,12 @@
+{
+  "name": "factorio-modding",
+  "version": "1.0.0",
+  "description": "Factorio 2.1 modding skill: verified references, official API lookup, static lint (selene, FMTK types, changelog/locale LSP) and headless game tests (check-data, run-tests, test-scenario). Base game, 2.1.x.",
+  "author": {
+    "name": "montmorill"
+  },
+  "homepage": "https://github.com/montmorill/factorio-modding-skill",
+  "repository": "https://github.com/montmorill/factorio-modding-skill",
+  "license": "MIT",
+  "keywords": ["factorio", "modding", "lua", "claude-code", "agent-skill"]
+}
