@@ -245,6 +245,18 @@ The portal's `license` object (in `GET /api/mods/<name>/full`) has `id`, `name`,
 - Bump the version once per release; during development keep `storage` changes without version
   bumps and **delete development-only migrations before the first release**. Keep a default-filling
   pass in `on_configuration_changed` as the safety net.
+- **No alpha/beta suffixes**: the version is strictly `number.number.number` (each 0–65535, not
+  `0.0.0`); `0.1.0-alpha`, `-beta`, `-rc` are rejected by the game/portal. The Mod Portal has no
+  pre-release channel — every upload is a public release. Convention instead: `0.x.y` = pre-1.0
+  development (expect storage/prototype changes), `1.0.0` = first stable; if you want a
+  pre-release label, put it in the changelog entry text and/or mark the GitHub release as
+  "pre-release".
+- A changelog section for a version that was **never uploaded** may be edited freely (still the
+  same unreleased version, e.g. wording fixes to the 0.1.0 entry before the first upload). Once a
+  version is on the portal its section, zip bytes and `info.json` are frozen: every later change
+  gets a new version section prepended at the top (newest first) with a bumped `version` in
+  `info.json` — never edit an already-published entry, and never re-upload the same version with
+  different bytes.
 - Migrations in `migrations/` sort lexicographically by file name; a JSON migration renaming
   prototypes or a Lua migration fixing `storage` both need a version name that sorts after the
   previous one.
