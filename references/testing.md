@@ -213,7 +213,13 @@ python scripts/play.py MOD_DIR --save FILE           # load a save (a copy)
   the per-user cache (`%LOCALAPPDATA%\factorio-modding-skill\atlas-cache\`), seeds each sandbox
   from there (crop-cache falls back to the player's own), hardlinks the big file, and copies both
   back when the game rewrote them (it does that after a Factorio update or a graphics-settings
-  change; there is no fingerprint of mod files — the game decides). Measured: first run ~25–28 s,
+  change). `crop-cache.dat` holds a crop rectangle per sprite sheet and the game **never checks
+  it again**: a pixel edit is fine (the rect doesn't depend on pixels — it was unchanged in a
+  fresh recompute), but after resizing a PNG the old rect was still reused (`151x146` stayed
+  after padding the sheet to `155x150`), which can clip the new area. So `play.py` records the
+  dimensions of every mod PNG in `crop-cache.fingerprint` and, when a PNG was resized since the
+  last run, deletes the stored `crop-cache.dat` (and skips the player's copy) so the game
+  regenerates it (~30 s once). Measured: first run ~25–28 s,
   later runs ~9–12 s to a loaded scenario (~17 s with audio). `--no-atlas-cache` and `--audio`
   switch the shortcuts off; `cache-prototype-data=true` (experimental) had no measurable effect.
   `--keep` keeps the sandbox, Ctrl+C stops waiting and leaves the game and sandbox in place.

@@ -20,6 +20,10 @@ info.json or sprites never invalidates the cache and never shows stale art. A hi
 small crop-cache.dat (~2 MB); without it the game still loads all 4752 base bitmaps (~23 s instead
 of ~14 s). Both files are kept in the per-user cache between runs; the game itself rewrites them
 after a Factorio update or a graphics-settings change, and the script copies them back.
+crop-cache.dat stores a crop rectangle per sprite sheet and the game reuses it even when a PNG
+was resized (and never checks pixel edits, which don't matter - the rect depends on the PNG's
+dimensions). So the script also records the dimensions of every mod PNG (crop-cache.fingerprint)
+and drops the stored crop-cache.dat when a PNG was resized; the game then regenerates it once.
 Measured: first run ~25 s, later runs ~9-10 s to a loaded scenario (~17 s with audio).
 --no-atlas-cache / --audio turn the shortcuts off.
 
@@ -63,11 +67,88 @@ def _player_crop_cache():
     return os.path.join(env.DATA, "crop-cache.dat") if env.DATA else None
 
 
-def _atlas_cache_setup(sb, enabled=True):
+def _png_size(path):
+    """[width, height] from a PNG's IHDR chunk, or None if unreadable/not a PNG."""
+    try:
+        with open(path, "rb") as f:
+            head = f.read(24)
+    except OSError:
+        return None
+    if len(head) == 24 and head[:8] == b"\x89PNG\r\n\x1a\n" and head[12:16] == b"IHDR":
+        return [int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")]
+    return None
+
+
+def _mod_png_fingerprint(mod_dir):
+    """{relative path: [width, height]} for every PNG in a mod folder."""
+    out = {}
+    for root, _dirs, files in os.walk(mod_dir):
+        for fn in files:
+            if fn.lower().endswith(".png"):
+                path = os.path.join(root, fn)
+                size = _png_size(path)
+                if size:
+                    out[os.path.relpath(path, mod_dir).replace("\\", "/")] = size
+    return out
+
+
+def _crop_cache_stale(fp_path, mods):
+    """True when a mod PNG the stored crop-cache was built with has been resized.
+
+    The game reuses crop-cache entries even after a PNG is resized (verified on 2.1.28: padding
+    a 151x146 sheet to 155x150 kept the old crop rect); pixel edits don't matter because the rect
+    depends on the PNG dimensions, not its content. A resized sheet can be clipped by the stale
+    rect, so the stored crop-cache is dropped and the game regenerates it.
+    """
+    if not os.path.isfile(fp_path):
+        return False
+    try:
+        with open(fp_path, encoding="utf-8") as f:
+            old = json.load(f)
+    except (OSError, ValueError):
+        return False
+    if not isinstance(old, dict):
+        return False
+    for name, mod_dir in mods:
+        prev = old.get(name)
+        if not isinstance(prev, dict):
+            continue
+        cur = _mod_png_fingerprint(mod_dir)
+        for rel, size in prev.items():
+            if rel in cur and cur[rel] != size:
+                return True
+    return False
+
+
+def _save_fingerprint(fp_path, mods):
+    """Record the PNG dimensions of `mods` in the store (entries of other mods are kept)."""
+    data = {}
+    if os.path.isfile(fp_path):
+        try:
+            with open(fp_path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            data = {}
+    if not isinstance(data, dict):
+        data = {}
+    for name, mod_dir in mods:
+        data[name] = _mod_png_fingerprint(mod_dir)
+    tmp = fp_path + ".part"
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f, sort_keys=True)
+        os.replace(tmp, fp_path)
+    except OSError:
+        pass
+
+
+def _atlas_cache_setup(sb, enabled=True, mods=()):
     """Enable the sprite atlas cache in the sandbox and seed it from the per-user store.
 
     Seeds atlas-cache.dat (hardlinked; the game writes through to the store) and crop-cache.dat
-    (copied; from the store, else from the player's Factorio data folder). Returns a dict of
+    (copied; from the store, else from the player's Factorio data folder). `mods` is a list of
+    (name, folder) pairs: when a PNG of one of them was resized since the stored crop-cache was
+    used, the stored crop-cache.dat is dropped so the game rebuilds it. Returns a dict of
     store/sandbox paths and flags, or None when disabled.
     """
     if not enabled:
@@ -81,7 +162,8 @@ def _atlas_cache_setup(sb, enabled=True):
             "atlas_dst": os.path.join(sb.write, "atlas-cache.dat"),
             "crop_store": os.path.join(store_dir, "crop-cache.dat"),
             "crop_dst": os.path.join(sb.write, "crop-cache.dat"),
-            "warm": False, "crop": False}
+            "fp_path": os.path.join(store_dir, "crop-cache.fingerprint"),
+            "warm": False, "crop": False, "stale": False}
     if os.path.isfile(info["atlas_store"]):
         try:
             os.link(info["atlas_store"], info["atlas_dst"])  # same volume: no copy
@@ -94,7 +176,16 @@ def _atlas_cache_setup(sb, enabled=True):
                 info["warm"] = False
     # crop-cache.dat is small but decides whether the atlas cache helps at all: without it the game
     # still loads all 4752 base bitmaps (~23 s instead of ~14 s even with a warm atlas cache).
-    for src in (info["crop_store"], _player_crop_cache()):
+    stale = _crop_cache_stale(info["fp_path"], mods)
+    if stale:
+        info["stale"] = True
+        try:
+            os.remove(info["crop_store"])
+        except OSError:
+            pass
+    # when stale, don't fall back to the player's crop-cache either: it may hold stale mod entries
+    sources = () if stale else (info["crop_store"], _player_crop_cache())
+    for src in sources:
         if src and os.path.isfile(src):
             try:
                 shutil.copy2(src, info["crop_dst"])
@@ -192,7 +283,8 @@ def main(argv=None):
     with open(os.path.join(sb.root, "steam_appid.txt"), "w", encoding="utf-8") as f:
         f.write("427520\n")
     launch_env = dict(os.environ, SteamAppId="427520", SteamGameId="427520")
-    cache = _atlas_cache_setup(sb, not args.no_atlas_cache)
+    mods = [(name, mod_dir)]
+    cache = _atlas_cache_setup(sb, not args.no_atlas_cache, mods)
     if cache is None:  # --no-atlas-cache: still reuse the player's crop cache
         crop = _player_crop_cache()
         if crop and os.path.isfile(crop):
@@ -201,7 +293,9 @@ def main(argv=None):
     cmd = [env.EXE, "--config", sb.config, "--mod-directory", sb.mods, *speed, *extra]
     print("Starting Factorio %s with mod %s %s" % (env.version()[0], name, sb.infos[0]["version"]))
     if cache:
-        if not cache["warm"]:
+        if cache["stale"]:
+            state = "a mod PNG was resized: crop-cache.dat dropped, this run rebuilds it (~30 s)"
+        elif not cache["warm"]:
             state = "cold - first run builds it (~335 MB in the user cache)"
         elif cache["crop"]:
             state = "warm (about 9-10 s start)"
@@ -235,6 +329,7 @@ def main(argv=None):
 
     if cache:
         _atlas_cache_sync(cache)
+        _save_fingerprint(cache["fp_path"], mods)
     log = sb.log()
     scan = testmod.scan_log(log)
     for ok, tname in scan["tests"][-10:]:

@@ -102,6 +102,72 @@ class AtlasCache(unittest.TestCase):
         self.assertFalse(os.path.exists(cache["atlas_store"]))
         self.assertFalse(os.path.exists(cache["crop_store"]))
 
+    # --- PNG dimension fingerprint: crop-cache.dat is dropped when a mod PNG is resized ---
+
+    @staticmethod
+    def put_png(mod_dir, rel, w, h):
+        path = os.path.join(mod_dir, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as f:
+            f.write(b"\x89PNG\r\n\x1a\n" + (13).to_bytes(4, "big") + b"IHDR"
+                    + w.to_bytes(4, "big") + h.to_bytes(4, "big") + b"\x08\x06\x00\x00\x00\x00\x00\x00\x00")
+
+    def seeded_mod(self):
+        mod = os.path.join(self.tmp, "my-mod")
+        self.put_png(mod, "graphics/icons/a.png", 64, 64)
+        mods = [("my-mod", mod)]
+        cache = play_mod._atlas_cache_setup(self.sb, True, mods)
+        self.put(cache["atlas_dst"], b"A" * 500)
+        self.put(cache["crop_dst"], b"C" * 50)
+        play_mod._atlas_cache_sync(cache)
+        play_mod._save_fingerprint(cache["fp_path"], mods)
+        return mod, mods, cache
+
+    def test_png_size_parser(self):
+        mod, _mods, _cache = self.seeded_mod()
+        png = os.path.join(mod, "graphics", "icons", "a.png")
+        self.assertEqual(play_mod._png_size(png), [64, 64])
+        self.assertIsNone(play_mod._png_size(os.path.join(mod, "missing.png")))
+        self.assertIsNone(play_mod._png_size(os.path.join(mod, "graphics")))
+
+    def test_resized_png_invalidates_crop_cache(self):
+        mod, mods, old = self.seeded_mod()
+        self.assertTrue(os.path.isfile(old["crop_store"]))
+        self.put(os.path.join(self.data_root, "crop-cache.dat"), b"P" * 30)  # must not be used
+        self.put_png(mod, "graphics/icons/a.png", 128, 64)
+        sb2 = FakeSandbox(os.path.join(self.tmp, "sb2"))
+        cache = play_mod._atlas_cache_setup(sb2, True, mods)
+        self.assertTrue(cache["stale"])
+        self.assertFalse(cache["crop"])
+        self.assertFalse(os.path.exists(cache["crop_dst"]))
+        self.assertFalse(os.path.exists(cache["crop_store"]))
+        self.assertTrue(cache["warm"])  # the base-game atlas cache is still used
+
+    def test_pixel_edit_keeps_crop_cache(self):
+        mod, mods, _old = self.seeded_mod()
+        self.put_png(mod, "graphics/icons/a.png", 64, 64)  # same dimensions, different bytes
+        sb2 = FakeSandbox(os.path.join(self.tmp, "sb2"))
+        cache = play_mod._atlas_cache_setup(sb2, True, mods)
+        self.assertFalse(cache["stale"])
+        self.assertTrue(cache["crop"])
+        self.assertEqual(self.read(cache["crop_dst"]), b"C" * 50)
+
+    def test_fingerprint_keeps_other_mods(self):
+        mod, mods, cache = self.seeded_mod()
+        other = os.path.join(self.tmp, "other-mod")
+        self.put_png(other, "graphics/x.png", 32, 16)
+        play_mod._save_fingerprint(cache["fp_path"], [("other-mod", other)])
+        import json
+        with open(cache["fp_path"], encoding="utf-8") as f:
+            data = json.load(f)
+        self.assertEqual(data["my-mod"], {"graphics/icons/a.png": [64, 64]})
+        self.assertEqual(data["other-mod"], {"graphics/x.png": [32, 16]})
+
+    def test_no_fingerprint_means_not_stale(self):
+        cache = play_mod._atlas_cache_setup(self.sb, True, [("m", self.tmp)])
+        self.assertFalse(cache["stale"])
+        self.assertFalse(os.path.exists(cache["fp_path"]))
+
 
 if __name__ == "__main__":
     unittest.main()
