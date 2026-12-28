@@ -200,9 +200,16 @@ python scripts/play.py MOD_DIR --save FILE           # load a save (a copy)
 
 - Only base + this mod are loaded; the player's saves/mods/settings are not touched. Close the
   game window and the script prints the last `[TEST]` lines and log errors (exit 1 on errors).
-- The first frame takes ~20–45 s (sound/graphics loading); the player's `crop-cache.dat` is copied
-  into the sandbox to skip regenerating it. `--keep` keeps the sandbox, Ctrl+C stops waiting and
-  leaves the game and sandbox in place.
+- **Startup time**: a windowed start builds the sprite atlas for every loaded mod (base + one mod:
+  4752 bitmaps, ~20–25 s of CPU DXT compression) and loads the sounds; there is no on-demand
+  loading. `play.py` therefore enables Factorio's compressed sprite atlas cache (`config.ini`
+  `[graphics] cache-sprite-atlas=true`, `compress-sprite-atlas-cache=true`; the ~335 MB
+  `atlas-cache.dat` lives in the user cache folder and is linked into each sandbox, rebuilt by the
+  game when prototypes or sprites change) and starts with `--disable-audio`. Measured on 2.1.28:
+  first run after a change ~25–28 s, later runs ~9–12 s to a loaded scenario (~17 s with audio).
+  `--no-atlas-cache` and `--audio` switch the shortcuts off. The player's `crop-cache.dat` is
+  copied into the sandbox too; `cache-prototype-data=true` (experimental) had no measurable effect.
+  `--keep` keeps the sandbox, Ctrl+C stops waiting and leaves the game and sandbox in place.
 - Steam builds: when started outside Steam, Factorio calls Steam's restart API
   (`Steam requires game restart, restarting...`) and Steam pops its "launch with custom
   parameters" confirmation every time — Steam has no setting to turn that dialog off. `play.py`

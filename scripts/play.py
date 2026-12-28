@@ -10,6 +10,14 @@ The game runs with its own config.ini / write-data / mods folder (only base + th
 player's saves, mods and settings are untouched. Close the game window to return; the script then
 prints the [TEST] lines and errors from the game log.
 
+A windowed start spends most of its time building the sprite atlas (~20-25 s for base + one mod).
+The script enables Factorio's compressed sprite atlas cache (config.ini [graphics]
+cache-sprite-atlas=true, compress-sprite-atlas-cache=true) and keeps the atlas-cache.dat
+(~335 MB) in the per-user cache between runs, and starts with --disable-audio. Measured on
+2.1.28: first run ~25 s, later runs ~9-10 s to a loaded scenario (~17 s with audio). The cache is
+rebuilt by the game when prototypes or sprites change. --no-atlas-cache / --audio turn the
+shortcuts off.
+
 The Steam build would relaunch itself through Steam otherwise (which makes Steam show its
 "launch with custom parameters" dialog); the script writes steam_appid.txt (427520) into the
 sandbox, runs the game from there with SteamAppId/SteamGameId set, and still tolerates a restart
@@ -46,6 +54,55 @@ def _running_pids(marker):
         return []
 
 
+def _atlas_cache_setup(sb, enabled=True):
+    """Enable the sprite atlas cache in the sandbox and seed it from the per-user store.
+
+    Returns (store_path, sandbox_path, warm) or None when disabled.
+    """
+    if not enabled:
+        return None
+    with open(sb.config, "a", encoding="utf-8") as f:
+        f.write("\n[graphics]\ncache-sprite-atlas=true\ncache-sprite-atlas-count=1\n"
+                "compress-sprite-atlas-cache=true\n")
+    store_dir = os.path.join(env.cache_dir(), "atlas-cache")
+    os.makedirs(store_dir, exist_ok=True)
+    store = os.path.join(store_dir, "atlas-cache.dat")
+    dst = os.path.join(sb.write, "atlas-cache.dat")
+    warm = False
+    if os.path.isfile(store):
+        try:
+            os.link(store, dst)  # same volume: no copy; the game writes through to the store
+            warm = True
+        except OSError:
+            try:
+                shutil.copy2(store, dst)
+                warm = True
+            except OSError:
+                warm = False
+    return store, dst, warm
+
+
+def _atlas_cache_sync(store, dst):
+    """Copy the sandbox's atlas cache back to the store if the game rebuilt it."""
+    try:
+        if not os.path.isfile(dst):
+            return
+        if os.path.isfile(store):
+            try:
+                if os.path.samefile(store, dst):  # hardlink: the game already wrote through
+                    return
+            except OSError:
+                pass
+            if (os.path.getmtime(store) == os.path.getmtime(dst)
+                    and os.path.getsize(store) == os.path.getsize(dst)):
+                return
+        tmp = store + ".part"
+        shutil.copy2(dst, tmp)
+        os.replace(tmp, store)
+    except OSError as exc:
+        print("note: could not update the sprite atlas cache: %s" % exc)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("mod_dir", help="mod folder containing info.json")
@@ -54,6 +111,10 @@ def main(argv=None):
     ap.add_argument("--new-game", action="store_true", help="create a fresh map and load it (freeplay)")
     ap.add_argument("--seed", default="1", help="map seed for --new-game (default 1)")
     ap.add_argument("--keep", action="store_true", help="keep the sandbox folder after the game closes")
+    ap.add_argument("--no-atlas-cache", action="store_true",
+                    help="do not use the sprite atlas cache (first start builds it: ~1.1 GB in the user cache)")
+    ap.add_argument("--audio", action="store_true",
+                    help="load the game's sounds (default: --disable-audio for a faster start, ~5 s less)")
     ap.add_argument("--timeout", type=int, default=3600, help="give up waiting after this many seconds (default 3600)")
     args = ap.parse_args(argv)
     if sum(bool(x) for x in (args.scenario, args.save, args.new_game)) > 1:
@@ -106,8 +167,13 @@ def main(argv=None):
     with open(os.path.join(sb.root, "steam_appid.txt"), "w", encoding="utf-8") as f:
         f.write("427520\n")
     launch_env = dict(os.environ, SteamAppId="427520", SteamGameId="427520")
-    cmd = [env.EXE, "--config", sb.config, "--mod-directory", sb.mods, *extra]
+    cache = _atlas_cache_setup(sb, not args.no_atlas_cache)
+    speed = [] if args.audio else ["--disable-audio"]
+    cmd = [env.EXE, "--config", sb.config, "--mod-directory", sb.mods, *speed, *extra]
     print("Starting Factorio %s with mod %s %s" % (env.version()[0], name, sb.infos[0]["version"]))
+    if cache:
+        print("  sprite atlas cache: %s" % ("warm (about 9-10 s start)" if cache[2]
+                                            else "cold - first run builds it (~335 MB in the user cache)"))
     print("  " + (" ".join(extra) if extra else "main menu (Single player -> New game)"))
     print("  sandbox: %s" % sb.root)
     print("  close the game window to return here (Ctrl+C leaves the game running).")
@@ -133,6 +199,8 @@ def main(argv=None):
         print("\nStopped waiting; the game window (if open) is still running with sandbox %s" % sb.root)
         return 130
 
+    if cache:
+        _atlas_cache_sync(cache[0], cache[1])
     log = sb.log()
     scan = testmod.scan_log(log)
     for ok, tname in scan["tests"][-10:]:

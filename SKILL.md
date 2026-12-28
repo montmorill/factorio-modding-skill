@@ -55,7 +55,7 @@ Everything runs on Python 3.9+ (standard library only, no pip install). `scripts
 | `python scripts/test.py test-scenario MOD_DIR SCENARIO [--ticks N] [--arg S]` | headless **with a player**: runs `<mod>/scenarios/<SCENARIO>/control.lua`; scenario ends with `script.finish_test(passed)`; use for GUI / player code. `--save FILE` runs `--test-save` on a save instead |
 | `python scripts/test.py check MOD_DIR` | check-data + run-tests + every scenario under `scenarios/`, in one go |
 | `python scripts/test.py scan-log FILE` | parse any `factorio-current.log` without the game |
-| `python scripts/play.py MOD_DIR [--scenario NAME \| --new-game \| --save FILE]` | for humans: open the windowed game in an isolated sandbox (main menu by default, or straight into a scenario / freeplay map / save); waits until you close it, then prints `[TEST]` lines and errors |
+| `python scripts/play.py MOD_DIR [--scenario NAME \| --new-game \| --save FILE]` | for humans: open the windowed game in an isolated sandbox (main menu by default, or straight into a scenario / freeplay map / save). Uses a compressed sprite-atlas cache (~335 MB, warm start ~10 s vs ~25 s cold) and `--disable-audio` (`--no-atlas-cache`, `--audio` to turn off); waits until you close it, then prints `[TEST]` lines and errors |
 
 Environment: `FACTORIO_ROOT` / `FACTORIO_DATA` override detection; `HTTPS_PROXY` (e.g.
 `http://127.0.0.1:7897`) is needed for the first API JSON download behind a proxy. Downloaded
