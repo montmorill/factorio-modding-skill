@@ -200,15 +200,22 @@ python scripts/play.py MOD_DIR --save FILE           # load a save (a copy)
 
 - Only base + this mod are loaded; the player's saves/mods/settings are not touched. Close the
   game window and the script prints the last `[TEST]` lines and log errors (exit 1 on errors).
-- **Startup time**: a windowed start builds the sprite atlas for every loaded mod (base + one mod:
-  4752 bitmaps, ~20–25 s of CPU DXT compression) and loads the sounds; there is no on-demand
-  loading. `play.py` therefore enables Factorio's compressed sprite atlas cache (`config.ini`
-  `[graphics] cache-sprite-atlas=true`, `compress-sprite-atlas-cache=true`; the ~335 MB
-  `atlas-cache.dat` lives in the user cache folder and is linked into each sandbox, rebuilt by the
-  game when prototypes or sprites change) and starts with `--disable-audio`. Measured on 2.1.28:
-  first run after a change ~25–28 s, later runs ~9–12 s to a loaded scenario (~17 s with audio).
-  `--no-atlas-cache` and `--audio` switch the shortcuts off. The player's `crop-cache.dat` is
-  copied into the sandbox too; `cache-prototype-data=true` (experimental) had no measurable effect.
+- **Startup time**: a windowed start builds the sprite atlas (base + mods: 4752 base-game bitmaps,
+  ~20–25 s of CPU DXT compression) and loads the sounds; there is no on-demand loading. `play.py`
+  enables Factorio's compressed sprite atlas cache (`config.ini` `[graphics]
+  cache-sprite-atlas=true`, `compress-sprite-atlas-cache=true`) and starts with `--disable-audio`.
+  What the cache covers (measured on 2.1.28): the ~335 MB `atlas-cache.dat` holds the **base
+  game's** sprites only. A mod's own bitmaps are read from its PNGs every run (warm log:
+  `Parallel sprite loader initialized ... bitmaps: 5` for a 5-PNG mod), so changing mod sprites
+  never invalidates the cache and never shows stale art; changing prototypes or `info.json`
+  doesn't invalidate it either. A hit also needs `crop-cache.dat` (~2 MB): without it the game
+  still loads all 4752 base bitmaps (warm ~23 s instead of ~14 s). `play.py` keeps both files in
+  the per-user cache (`%LOCALAPPDATA%\factorio-modding-skill\atlas-cache\`), seeds each sandbox
+  from there (crop-cache falls back to the player's own), hardlinks the big file, and copies both
+  back when the game rewrote them (it does that after a Factorio update or a graphics-settings
+  change; there is no fingerprint of mod files — the game decides). Measured: first run ~25–28 s,
+  later runs ~9–12 s to a loaded scenario (~17 s with audio). `--no-atlas-cache` and `--audio`
+  switch the shortcuts off; `cache-prototype-data=true` (experimental) had no measurable effect.
   `--keep` keeps the sandbox, Ctrl+C stops waiting and leaves the game and sandbox in place.
 - Steam builds: when started outside Steam, Factorio calls Steam's restart API
   (`Steam requires game restart, restarting...`) and Steam pops its "launch with custom
