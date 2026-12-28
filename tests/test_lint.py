@@ -116,7 +116,7 @@ class LuaSmells(TempModCase):
 
 class RepoFilesPass(unittest.TestCase):
     def test_template_and_example_pass(self):
-        for rel in ("templates/new-mod", "examples/selftest-mod"):
+        for rel in ("templates/new-mod", "examples/selftest-mod", "examples/crystal-furnace"):
             rc, out = run_lint(os.path.join(ROOT, rel))
             self.assertEqual(rc, 0, out)
 

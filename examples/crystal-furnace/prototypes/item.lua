@@ -1,0 +1,30 @@
+data:extend({
+  {
+    type = "item",
+    name = "crystal-ore",
+    icon = "__crystal-furnace__/graphics/icons/crystal-ore.png",
+    icon_size = 64,
+    subgroup = "raw-resource",
+    order = "z[crystal-ore]",
+    stack_size = 200,
+  },
+  {
+    type = "item",
+    name = "crystal-shard",
+    icon = "__crystal-furnace__/graphics/icons/crystal-shard.png",
+    icon_size = 64,
+    subgroup = "raw-material",
+    order = "z[crystal-shard]",
+    stack_size = 100,
+  },
+  {
+    type = "item",
+    name = "crystal-furnace",
+    icon = "__crystal-furnace__/graphics/icons/crystal-furnace.png",
+    icon_size = 64,
+    subgroup = "smelting-machine",
+    order = "z[crystal-furnace]",
+    place_result = "crystal-furnace",
+    stack_size = 20,
+  },
+})

@@ -11,6 +11,7 @@ fmtk_mod = load("fms_fmtk", "fmtk.py")
 
 NEW_MOD = os.path.join(ROOT, "templates", "new-mod")
 EXAMPLE = os.path.join(ROOT, "examples", "selftest-mod")
+CRYSTAL = os.path.join(ROOT, "examples", "crystal-furnace")
 
 
 def quiet(fn, *args):
@@ -22,7 +23,7 @@ def quiet(fn, *args):
 
 class Lualint(unittest.TestCase):
     def test_good_mods_pass_or_skip(self):
-        for mod in (NEW_MOD, EXAMPLE):
+        for mod in (NEW_MOD, EXAMPLE, CRYSTAL):
             rc, out = quiet(lualint_mod.main, [mod])
             self.assertIn(rc, (0, 2), out)  # 0 = clean, 2 = selene unavailable (offline CI)
             if rc == 0:
@@ -31,7 +32,7 @@ class Lualint(unittest.TestCase):
 
 class Typecheck(unittest.TestCase):
     def test_good_mods_pass_or_skip(self):
-        for mod in (NEW_MOD, EXAMPLE):
+        for mod in (NEW_MOD, EXAMPLE, CRYSTAL):
             rc, out = quiet(typecheck_mod.main, [mod])
             self.assertIn(rc, (0, 2), out)
             if rc == 0:
@@ -44,7 +45,7 @@ class Fmtk(unittest.TestCase):
         cmd = fmtk_mod.lsp_command(info)
         if not cmd:
             self.skipTest("FMTK is not available")
-        for mod in (NEW_MOD, EXAMPLE):
+        for mod in (NEW_MOD, EXAMPLE, CRYSTAL):
             rc, out = quiet(fmtk_mod.main, [mod])
             self.assertEqual(rc, 0, out)
             self.assertIn("PASS fmtk lsp", out)

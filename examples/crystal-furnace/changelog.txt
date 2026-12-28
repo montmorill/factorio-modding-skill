@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------------------------------
+Version: 0.1.0
+Date: 2026-12-27
+  Features:
+    - Added crystal ore, crystal shards and the Crystal furnace (crystal ore and shards are
+      craftable from the start).
+    - Added the Crystal processing technology that unlocks the Crystal furnace recipe.

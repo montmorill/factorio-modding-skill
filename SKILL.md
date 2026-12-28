@@ -75,8 +75,9 @@ Both exit 2 when the tooling is absent — that is a skip, not a failure.
 
 1. `python scripts/env.py` — note the game version (e.g. 2.1.28).
 2. New mod? `python scripts/newmod.py PATH --claude --selene` (copies `templates/new-mod/`,
-   already passes all checks, and fills in names) or start from `examples/selftest-mod/`.
-   Project rules template: `templates/CLAUDE.md`.
+   already passes all checks, and fills in names). Examples to copy from: `examples/selftest-mod/`
+   (testing conventions, GUI scenario) and `examples/crystal-furnace/` (content mod: items, recipes,
+   deep-copied furnace, technology, derived graphics). Project rules template: `templates/CLAUDE.md`.
 3. Look up every API you are about to use with `lookup.py`; read the fitting reference file (table below).
 4. Data stage: write `data.lua` / `prototypes/*.lua`; run `lint.py` and `check-data --expect ...`.
    Where the tooling is installed, `typecheck.py MOD_DIR` (types, undefined globals) and

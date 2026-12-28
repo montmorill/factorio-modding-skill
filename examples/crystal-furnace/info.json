@@ -1,0 +1,9 @@
+{
+  "name": "crystal-furnace",
+  "version": "0.1.0",
+  "title": "Crystal Furnace",
+  "author": "montmorill",
+  "description": "Adds crystal ore, crystal shards and a faster Crystal Furnace, unlocked by the Crystal Processing technology.",
+  "factorio_version": "2.1",
+  "dependencies": ["base >= 2.1"]
+}

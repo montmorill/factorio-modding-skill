@@ -63,6 +63,8 @@ class ExampleAndTemplate(unittest.TestCase):
                     "templates/new-mod/README.md", "templates/new-mod/thumbnail.png",
                     "templates/selene/selene.toml", "templates/selene/factorio.yml",
                     "examples/selftest-mod/info.json", "examples/selftest-mod/scenarios/gui-smoke/control.lua",
+                    "examples/crystal-furnace/info.json", "examples/crystal-furnace/README.md",
+                    "examples/crystal-furnace/scenarios/info-panel/control.lua",
                     "LICENSE", "THIRD_PARTY_NOTICES.md"):
             self.assertTrue(os.path.isfile(os.path.join(ROOT, rel)), rel)
 

@@ -97,14 +97,19 @@ templates/
   new-mod/                minimal mod skeleton (passes all checks; README.md + placeholder thumbnail.png included)
   selene/                 selene config for Factorio: selene.toml + factorio.yml standard library
 examples/
-  selftest-mod/           worked example with [TEST] checks for both stages
+  selftest-mod/           minimal worked example: [TEST] checks for both stages
     scenarios/gui-smoke/  scenario for test-scenario: player + GUI frame + simulated click
+  crystal-furnace/        content-mod example: items/recipes/deep-copied furnace/technology,
+                          derived (re-coloured) graphics, 8 [TEST] checks, info-panel GUI scenario
+                          (see examples/crystal-furnace/README.md)
 ```
 
 ## Verified during creation of this skill (Factorio 2.1.28, Steam, Windows)
 
 - `examples/selftest-mod` and `templates/new-mod` pass `lint.py`, `check-data`, `run-tests`
-  and (for the example) `test-scenario gui-smoke`.
+  and (for the example) `test-scenario gui-smoke`. `examples/crystal-furnace` passes `lint.py`,
+  `lualint.py`, `typecheck.py`, `fmtk.py` and `test.py check` (data stage + 8 in-game `[TEST]`
+  checks + `info-panel` scenario with 12 checks), verified on 2.1.28.
 - The harness correctly reports: a data-stage error (`category` on a recipe), a misspelt prototype
   property (`stack_sise`), a failing `[TEST]` check, a Lua runtime error with file:line,
   `script.finish_test(false)`, and a scenario that never calls `script.finish_test` within
