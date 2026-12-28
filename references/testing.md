@@ -217,6 +217,14 @@ python scripts/play.py MOD_DIR --save FILE           # load a save (a copy)
   unlocks a technology, `/c game.player.insert{name = "my-item", count = 10}` gives items,
   `/editor` or `/cheat` for test setups. `log("...")` lines and errors go to the sandbox log the
   script prints at the end.
+- **Hot reload of scripts**: in a single-player game the console command `/c game.reload_mods()`
+  reloads all mods "like saving and loading": `control.lua` top-level runs again, `on_load` fires
+  and `storage` is kept (verified headless on 2.1.28: call succeeds, `on_load` re-runs, a value in
+  `storage` survives). It only reloads scripts — edits to `data.lua` prototypes, `settings.lua` or
+  graphics still need a restart / save reload (the community reports this; it does nothing in
+  multiplayer and `/c` disables achievements for that save). `game.reload_script()` does the same
+  for a scenario script. With the fast headless loop (`lint.py` → `test.py`) a fresh process is
+  usually quicker than hot reloading by hand.
 - Breakpoints: with the FMTK VS Code extension installed (see `editor-tooling.md`), a launch
   configuration `{"type": "factorio", "request": "launch", "name": "Factorio", "factorioArgs":
   ["--load-scenario", "<mod>/<scenario>"]}` in `.vscode/launch.json` debugs the windowed game over
