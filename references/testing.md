@@ -169,7 +169,8 @@ python scripts/lualint.py MOD_DIR [--config FILE] [--selene PATH] [--no-install]
 - **selene** (Kampfkarren/selene, a single binary) is configured from `templates/selene/`:
   `factorio.yml` is a Lua 5.2 standard library plus the Factorio engine globals (`game`, `script`,
   `data`, `defines`, `storage`, `prototypes`, `settings`, `remote`, `commands`, `rendering`,
-  `helpers`, `log`, `serpent`, `mods`, `table.deepcopy`; `io`/`os`/`coroutine` removed), and
+  `helpers`, `log`, `serpent`, `mods`, `table.deepcopy`; `io`/`os`/`coroutine` and Lua's
+  `print`/`dofile`/`load` removed), and
   `selene.toml` sets `std = "factorio"` with per-rule severities. Rules can be overridden in the
   mod's own `selene.toml` (used automatically) or with `--config FILE`.
 - Reports `file:line:col [error|warning] <lint>: <message>`: default errors are

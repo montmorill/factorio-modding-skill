@@ -55,3 +55,15 @@ globals:
     removed: true
   coroutine:
     removed: true
+  # Lua 5.2 base functions Factorio does not provide (use log() / localised_print(); `require`
+  # stays - Factorio implements it for loading mod files)
+  print:
+    removed: true
+  dofile:
+    removed: true
+  load:
+    removed: true
+  loadfile:
+    removed: true
+  loadstring:
+    removed: true

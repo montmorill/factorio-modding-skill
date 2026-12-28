@@ -11,6 +11,8 @@ local function check(name, ok, detail)
 end
 
 script.on_init(function()
+  -- startup setting from settings.lua; the data stage reads the same value in prototypes/recipe.lua.
+  -- In handlers that do runtime work, return early with `if not storage.enabled then return end`.
   storage.enabled = settings.startup["my-mod-enabled"].value
   check("on_init ran and prototype exists", prototypes.item["my-item"] ~= nil)
 end)

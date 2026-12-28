@@ -60,6 +60,7 @@ class ExampleAndTemplate(unittest.TestCase):
     def test_files_exist(self):
         for rel in ("templates/new-mod/info.json", "templates/new-mod/data.lua",
                     "templates/new-mod/control.lua", "templates/new-mod/changelog.txt",
+                    "templates/new-mod/README.md", "templates/new-mod/thumbnail.png",
                     "templates/selene/selene.toml", "templates/selene/factorio.yml",
                     "examples/selftest-mod/info.json", "examples/selftest-mod/scenarios/gui-smoke/control.lua",
                     "LICENSE", "THIRD_PARTY_NOTICES.md"):

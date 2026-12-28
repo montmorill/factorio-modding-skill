@@ -2,7 +2,8 @@
 
 <!--
   Template from the factorio-modding skill (adapted from Marcel1853/MySkillsAi-s, MIT).
-  Copy it to the root of your mod project, replace {{...}}, delete what does not apply.
+  Copy it to the root of your mod project, fill in the placeholders in double braces, delete
+  what does not apply (scripts/newmod.py --claude does the filling automatically).
 -->
 
 Factorio {{FACTORIO_VERSION}} mod (base game; add "+ space-age" to dependencies only if the mod really needs the DLC).
@@ -39,6 +40,9 @@ python {{SKILL_DIR}}/scripts/test.py run-tests . --ticks {{TICKS}}
 # python {{SKILL_DIR}}/scripts/fmtk.py .
 # optional general Lua lint with selene + Factorio std (exit 2 = selene not installed):
 # python {{SKILL_DIR}}/scripts/lualint.py .
+# optional: open the real game window with the mod, close the window to return:
+# python {{SKILL_DIR}}/scripts/play.py . --scenario <scenario-name>
+# (or --new-game / --save FILE; --keep keeps the sandbox)
 ```
 
 - Report results only from the output of this run — never from memory or old logs.
@@ -56,7 +60,8 @@ python {{SKILL_DIR}}/scripts/test.py run-tests . --ticks {{TICKS}}
   JSON migration; rebuilt `storage` → Lua migration named `<version>-<topic>.lua`. Migrations run
   before `on_configuration_changed`, so create missing tables defensively.
 - Never change the type of an entity silently (new `unit_number`, dangling references).
-- Locale: English (`en`) plus {{OTHER_LANGUAGES_OR_DELETE_THIS}}. Identifiers stay ASCII.
+- Locale: English (`en`, `locale/en/<mod-name>.cfg`) is required; add `locale/<lang>/<mod-name>.cfg`
+  for other languages (delete this clause if English only). Identifiers stay ASCII.
 - Keep files small (guide: under 400 lines); split by area into subfolders.
 
 ## Texts and releases

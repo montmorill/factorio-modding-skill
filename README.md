@@ -87,13 +87,14 @@ scripts/
   fmtk.py                 FMTK status + install guide; FMTK LSP changelog/locale diagnostics
   lint.py                 static lint (info.json, JSON, locale parity, FMTK-aligned changelog, 2.1 Lua smells)
   lookup.py               exact API lookup from official JSON, per version, cached
+  newmod.py               create a new mod folder from templates/new-mod (names filled in; --claude, --selene)
   play.py                 open the windowed game with a mod in an isolated sandbox (scenario / new game / save)
   lualint.py              optional general Lua lint: selene + Factorio standard library (templates/selene/)
   test.py                 check-data / run-tests / test-scenario (+ --save) / scan-log / check (+ all scenarios)
   typecheck.py            optional static type check (lua-language-server + FMTK type library)
 templates/
   CLAUDE.md               project rules template for a mod repository
-  new-mod/                minimal mod skeleton (passes all checks)
+  new-mod/                minimal mod skeleton (passes all checks; README.md + placeholder thumbnail.png included)
   selene/                 selene config for Factorio: selene.toml + factorio.yml standard library
 examples/
   selftest-mod/           worked example with [TEST] checks for both stages

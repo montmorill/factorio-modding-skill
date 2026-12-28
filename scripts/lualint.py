@@ -9,7 +9,7 @@ shadowing, multiple statements per line, parse errors, calls with the wrong argu
 It is configured for Factorio with:
   - a Factorio standard library (templates/selene/factorio.yml: Lua 5.2 base + the engine globals
     game, script, data, defines, storage, prototypes, settings, remote, commands, rendering,
-    helpers, log, serpent, mods, table.deepcopy; io/os/coroutine removed), and
+    helpers, log, serpent, mods, table.deepcopy; io/os/coroutine and Lua's print/dofile/load* removed), and
   - selene rules from MOD_DIR/selene.toml if present, else --config FILE, else
     templates/selene/selene.toml (see that file for the per-rule severity overrides).
 

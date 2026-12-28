@@ -48,6 +48,7 @@ Everything runs on Python 3.9+ (standard library only, no pip install). `scripts
 | `python scripts/lint.py MOD_DIR` | static lint: info.json, JSON, locale parity, FMTK-aligned changelog, Factorio-specific 2.1 Lua smells; also a fallback for `global.*`/`os./io.`/`entity.active =`/`minable =` when selene is not installed |
 | `python scripts/typecheck.py MOD_DIR [--gen]` | optional static type check (lua-language-server + FMTK type library): catches misspelt fields, unknown event fields, nonexistent `defines.*` and undefined globals without launching the game; exit 2 when the tooling is missing |
 | `python scripts/lualint.py MOD_DIR` | optional general Lua lint (selene + a Factorio standard library, `templates/selene/`): undefined/unused variables, duplicate keys, same-condition if/elseif, empty loops, parse errors; rules overridable in `MOD_DIR/selene.toml`; exit 2 when selene is unavailable |
+| `python scripts/newmod.py PATH [--name NAME] [--title TITLE] [--claude] [--selene]` | create a new mod folder from `templates/new-mod/` (renames the locale file, fills in the placeholders/info.json/README/changelog date; `--claude` writes a filled `CLAUDE.md`, `--selene` copies `templates/selene/`; the result passes `lint.py`) |
 | `python scripts/doccheck.py` | optional doc check: every `Lua*` name and `defines.*` reference in SKILL.md, README.md and references/*.md must exist in the installed version's API JSON (catches doc drift); skip when no API JSON is available; never blocks the default loop |
 | `python scripts/fmtk.py [MOD_DIR]` | FMTK status + install guide (exit 2 when FMTK is missing); with MOD_DIR runs FMTK's own LSP diagnostics over `changelog.txt` and `locale/*.cfg` — the "is fmtk happy?" check |
 | `python scripts/test.py check-data MOD_DIR [--expect TYPE/NAME] [--dump-to FILE]` | data stage: `--dump-data` with the mod loaded |
@@ -73,8 +74,9 @@ Both exit 2 when the tooling is absent — that is a skip, not a failure.
 ## The loop
 
 1. `python scripts/env.py` — note the game version (e.g. 2.1.28).
-2. New mod? Copy `templates/new-mod/` (already passes all checks) or start from
-   `examples/selftest-mod/`. Project rules template: `templates/CLAUDE.md`.
+2. New mod? `python scripts/newmod.py PATH --claude --selene` (copies `templates/new-mod/`,
+   already passes all checks, and fills in names) or start from `examples/selftest-mod/`.
+   Project rules template: `templates/CLAUDE.md`.
 3. Look up every API you are about to use with `lookup.py`; read the fitting reference file (table below).
 4. Data stage: write `data.lua` / `prototypes/*.lua`; run `lint.py` and `check-data --expect ...`.
    Where the tooling is installed, `typecheck.py MOD_DIR` (types, undefined globals) and
